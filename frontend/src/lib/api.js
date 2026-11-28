@@ -1,7 +1,14 @@
-import { mockVillages, mockMatches, mockBurnEvents } from './mock.js'
+import {
+  mockVillages,
+  mockMatches,
+  mockBurnEvents,
+  mockBuyers,
+  mockForecastFor,
+  mockDecisionFor,
+} from './mock.js'
 
 export const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1'
-export const USE_MOCK = String(import.meta.env.VITE_USE_MOCK ?? 'true') !== 'false'
+export const USE_MOCK_FILL = String(import.meta.env.VITE_USE_MOCK_FILL ?? 'true') !== 'false'
 
 const token = () => localStorage.getItem('rcx_token')
 
@@ -16,69 +23,161 @@ async function request(path, options = {}) {
   }
   if (!response.ok) {
     let detail
-    try { detail = await response.json() } catch { detail = { detail: response.statusText } }
-    throw new Error(detail?.detail?.error?.message || detail?.detail || `Request failed (${response.status})`)
+    try {
+      detail = await response.json()
+    } catch {
+      detail = { detail: response.statusText }
+    }
+    throw new Error(
+      detail?.detail?.error?.message || detail?.detail || `Request failed (${response.status})`
+    )
   }
   return response.status === 204 ? null : response.json()
 }
 
 export const api = {
-  async login(username, password) {
-    if (USE_MOCK) {
-      const role = username.startsWith('officer') ? 'officer' : username.startsWith('farmer') ? 'farmer' : 'buyer'
-      const names = { officer: 'Arjun Singh', farmer: 'Gurpreet Singh', buyer: 'Neha Kapoor' }
-      return {
-        access_token: 'sample-demo-token',
-        token_type: 'bearer',
-        user: {
-          id: role === 'farmer' ? 'U-FARM-0142' : role === 'buyer' ? 'U-BUY-012' : 'U-OFF-001',
-          name: names[role],
-          role,
-          village_id: role === 'farmer' ? 'PB-SNG-0142' : null,
-          buyer_id: role === 'buyer' ? 'B-012' : null,
-          language: 'en',
-        },
-      }
-    }
-    const body = new URLSearchParams({ username, password })
-    return request('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body })
-  },
-  me: () => request('/auth/me'),
-  villages: (district) => request(`/villages${district ? `?district=${encodeURIComponent(district)}` : ''}`),
-  village: (id) => request(`/villages/${id}`),
-  forecast: (id) => request(`/villages/${id}/forecast`),
-  decision: (id) => request(`/villages/${id}/decision`),
-  matches: (params = {}) => {
-    const qs = new URLSearchParams()
-    if (params.status) qs.set('status', params.status)
-    if (params.village_id) qs.set('village_id', params.village_id)
-    return request(`/matches${qs.size ? `?${qs}` : ''}`)
-  },
-  burnEvents: () => request('/burn-events'),
-  async simulateDecision(input) {
-    if (USE_MOCK) return input
-    throw new Error('POST /decisions/simulate is not available yet')
-  },
-  confirmMatch: async (matchId) => {
-    if (USE_MOCK) return { match_id: matchId, status: 'CONFIRMED', sample: true }
-    throw new Error('POST /matches/{id}/confirm is not available yet')
-  },
-  buyers: async () => {
-    if (USE_MOCK) return [
-      { id: 'B-012', name: 'GreenPellet Sangrur', type: 'PELLET' },
-      { id: 'B-004', name: 'Tarn Taran Biogas', type: 'BIOGAS' },
-    ]
-  },
-}
+  health: () => request('/health'),
 
-export async function apiList(type, district) {
-  if (USE_MOCK) {
-    if (type === 'villages') return mockVillages.filter(v => !district || v.district === district)
-    if (type === 'matches') return mockMatches
-    if (type === 'burn') return mockBurnEvents
-  }
-  if (type === 'villages') return api.villages(district)
-  if (type === 'matches') return api.matches()
-  if (type === 'burn') return api.burnEvents()
-  return []
+  async login(username, password) {
+    const body = new URLSearchParams({ username, password })
+    try {
+      return await request('/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body,
+      })
+    } catch (err) {
+      // Only fall back to demo offline login if network itself is unreachable AND mock fill is enabled
+      if (USE_MOCK_FILL && err instanceof TypeError) {
+        const lower = String(username || '').toLowerCase()
+        const role = lower.includes('farmer')
+          ? 'farmer'
+          : lower.includes('buyer')
+            ? 'buyer'
+            : 'officer'
+        const names = { officer: 'Arjun Singh', farmer: 'Gurpreet Singh', buyer: 'Verbio India Biogas' }
+        return {
+          access_token: 'sample-offline-token',
+          token_type: 'bearer',
+          user: {
+            id: role === 'farmer' ? 'U-FARM-0142' : role === 'buyer' ? 'U-BUY-012' : 'U-OFF-001',
+            name: names[role],
+            role,
+            village_id: role === 'farmer' ? 'PB-SNG-0142' : null,
+            buyer_id: role === 'buyer' ? 'B-012' : null,
+            language: 'en',
+          },
+          _sample: true,
+        }
+      }
+      throw err
+    }
+  },
+
+  me: () => request('/auth/me'),
+
+  async villages(district) {
+    let live = []
+    let hasLive = false
+    try {
+      live = await request(`/villages${district ? `?district=${encodeURIComponent(district)}` : ''}`)
+      hasLive = true
+    } catch {
+      if (!USE_MOCK_FILL) throw new Error('Unable to load villages')
+    }
+    if (!USE_MOCK_FILL) return { items: live, hasMock: false }
+
+    const liveIds = new Set(live.map((v) => v.village_id))
+    const fill = mockVillages
+      .filter((v) => !liveIds.has(v.village_id) && (!district || v.district === district))
+      .map((v) => ({ ...v, _sample: true }))
+    return { items: [...live, ...fill], hasMock: fill.length > 0 || !hasLive }
+  },
+
+  async village(id) {
+    try {
+      return await request(`/villages/${id}`)
+    } catch {
+      if (!USE_MOCK_FILL) throw new Error('Village not found')
+      const found = mockVillages.find((v) => v.village_id === id) || mockVillages[0]
+      return { ...found, _sample: true }
+    }
+  },
+
+  async forecast(id) {
+    try {
+      return await request(`/villages/${id}/forecast`)
+    } catch {
+      if (!USE_MOCK_FILL) throw new Error('Forecast not available')
+      const v = mockVillages.find((x) => x.village_id === id)
+      return { ...mockForecastFor(v), _sample: true }
+    }
+  },
+
+  async decision(id) {
+    try {
+      return await request(`/villages/${id}/decision`)
+    } catch {
+      if (!USE_MOCK_FILL) throw new Error('Decision not available')
+      return { ...mockDecisionFor(id), _sample: true }
+    }
+  },
+
+  async matches(params = {}) {
+    let live = []
+    let hasLive = false
+    try {
+      const qs = new URLSearchParams()
+      if (params.status) qs.set('status', params.status)
+      if (params.village_id) qs.set('village_id', params.village_id)
+      live = await request(`/matches${qs.size ? `?${qs}` : ''}`)
+      hasLive = true
+    } catch {
+      if (!USE_MOCK_FILL) throw new Error('Unable to load matches')
+    }
+    if (!USE_MOCK_FILL) return { items: live, hasMock: false }
+
+    const liveIds = new Set(live.map((m) => m.match_id))
+    const fill = mockMatches
+      .filter((m) => {
+        if (liveIds.has(m.match_id)) return false
+        if (params.status && m.status !== params.status) return false
+        if (params.village_id && m.village_id !== params.village_id) return false
+        return true
+      })
+      .map((m) => ({ ...m, _sample: true }))
+    return { items: [...live, ...fill], hasMock: fill.length > 0 || !hasLive }
+  },
+
+  async burnEvents() {
+    let live = []
+    let hasLive = false
+    try {
+      live = await request('/burn-events')
+      hasLive = true
+    } catch {
+      if (!USE_MOCK_FILL) throw new Error('Unable to load burn events')
+    }
+    if (!USE_MOCK_FILL) return { items: live, hasMock: false }
+
+    const liveIds = new Set(live.map((b) => b.event_id))
+    const fill = mockBurnEvents
+      .filter((b) => !liveIds.has(b.event_id))
+      .map((b) => ({ ...b, _sample: true }))
+    return { items: [...live, ...fill], hasMock: fill.length > 0 || !hasLive }
+  },
+
+  async buyers() {
+    // Buyers list is not exposed as a standalone backend endpoint; served from sample registry
+    return { items: mockBuyers.map((b) => ({ ...b, _sample: true })), hasMock: true }
+  },
+
+  async confirmMatch(matchId) {
+    try {
+      return await request(`/matches/${matchId}/confirm`, { method: 'POST' })
+    } catch {
+      if (USE_MOCK_FILL) return { match_id: matchId, status: 'CONFIRMED', _sample: true }
+      throw new Error('Unable to confirm match')
+    }
+  },
 }
