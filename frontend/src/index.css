@@ -1,0 +1,90 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+Gurmukhi:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Inter', 'Noto Sans Devanagari', 'Noto Sans Gurmukhi', system-ui, -apple-system, sans-serif;
+
+  /* Light theme tokens (Login & Officer Command Center) */
+  --color-light-bg: #F4F7F1;
+  --color-light-card: #FFFFFF;
+  --color-light-border: #E3EAE0;
+  --color-light-text: #16231C;
+  --color-light-muted: #5B6B61;
+  --color-primary: #1F7A4A;
+  --color-primary-hover: #18623B;
+  --color-deep-green: #12301F;
+  --color-gold: #D99A00;
+
+  /* Dark theme tokens (Burn Monitoring & Match Operations) */
+  --color-dark-bg: #0B1411;
+  --color-dark-rail: #0E1A15;
+  --color-dark-panel: #101C17;
+  --color-dark-panel-2: #14241D;
+  --color-dark-border: #1F3A2D;
+  --color-dark-text: #E6F2EA;
+  --color-dark-muted: #8FA699;
+  --color-dark-green: #22C55E;
+  --color-amber: #F5B301;
+  --color-red: #EF4444;
+  --color-orange: #FF8A1F;
+}
+
+@layer base {
+  html, body, #root {
+    min-height: 100%;
+    margin: 0;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button, input, select {
+    font: inherit;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid #22C55E;
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pulse-hotspot {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 0.45;
+  }
+}
+
+.animate-hotspot {
+  animation: pulse-hotspot 2.2s ease-in-out infinite;
+}
+
+@keyframes route-flow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.animate-route {
+  stroke-dasharray: 8 6;
+  animation: route-flow 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
