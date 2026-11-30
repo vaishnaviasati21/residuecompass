@@ -1,0 +1,2 @@
+village_id,village_name,district,start_date,end_date,image_count,ndvi_mean,ndvi_median,valid_pixel_count,quality_flag
+PB-SNG-039755,Saron,Sangrur,2025-08-01,2025-09-01,16,0.6193,0.6621,137925,HIGH_CONFIDENCE_CLEAR

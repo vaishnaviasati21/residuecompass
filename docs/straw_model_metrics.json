@@ -1,0 +1,44 @@
+{
+  "metrics": {
+    "Fixed_PAU_Agronomic_Baseline": {
+      "Train_MAE_tonnes": 107.04,
+      "Val_MAE_tonnes": 120.49,
+      "Test_MAE_tonnes": 115.48,
+      "Test_MAPE_pct": 4.14,
+      "Test_RMSE_tonnes": 178.24,
+      "Test_R2": 0.9948,
+      "Target_Classification": "Formula-derived calibrated agronomic estimator (DES 6.55/6.18 t/ha * PAU 1.15 ratio)"
+    },
+    "Ridge_Regression": {
+      "Train_MAE_tonnes": 82.63,
+      "Val_MAE_tonnes": 97.49,
+      "Test_MAE_tonnes": 95.44,
+      "Test_MAPE_pct": 4.96,
+      "Test_R2": 0.9968
+    },
+    "Random_Forest": {
+      "Train_MAE_tonnes": 77.1,
+      "Val_MAE_tonnes": 122.93,
+      "Test_MAE_tonnes": 115.39,
+      "Test_MAPE_pct": 5.7,
+      "Test_R2": 0.9941
+    },
+    "XGBoost_CUDA": {
+      "Device": "cuda (NVIDIA RTX 3050 Laptop GPU)",
+      "Best_Iteration": 119,
+      "Early_Stopping_Rounds": 15,
+      "Train_MAE_tonnes": 52.58,
+      "Val_MAE_tonnes": 93.52,
+      "Test_MAE_tonnes": 87.17,
+      "Test_MAPE_pct": 4.76,
+      "Test_R2": 0.9958,
+      "Target_Classification": "Calibrated agronomic estimator. Ground-truth weighbridge straw receipts are unavailable (0 in project). Target values are formula-derived using Directorate of Economics & Statistics historical district grain yields (Sangrur 6.55 t/ha, Tarn Taran 6.18 t/ha), modulated by ERA5 temperature/rainfall stress, and multiplied by the PAU standard 1.15 straw-to-grain ratio. This model functions as a weather-calibrated agronomic estimator.",
+      "Overfitting_Check": "Train MAE 52.6t vs Val MAE 93.5t (delta: 40.9t, stable generalization)"
+    }
+  },
+  "feature_importances": {
+    "paddy_area_ha": 0.9664,
+    "total_kharif_rain_mm": 0.0265,
+    "mean_temp_max_c": 0.0071
+  }
+}

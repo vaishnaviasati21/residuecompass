@@ -1,0 +1,47 @@
+{
+  "PB-SNG-0142": {
+    "mock_village_id": "PB-SNG-0142",
+    "mock_village_name": "Sample Village",
+    "mock_district": "Sangrur",
+    "mock_centroid": [
+      75.84,
+      30.25
+    ],
+    "official_village_id": "PB-SNG-248386",
+    "official_village_name": "Sangrur",
+    "official_district": "Sangrur",
+    "match_method": "spatial_point_in_polygon",
+    "distance_deg": 0.0,
+    "notes": "Mock centroid coordinates fall directly inside official boundary of Sangrur"
+  },
+  "PB-SNG-0187": {
+    "mock_village_id": "PB-SNG-0187",
+    "mock_village_name": "Sample Village B",
+    "mock_district": "Sangrur",
+    "mock_centroid": [
+      75.91,
+      30.31
+    ],
+    "official_village_id": "PB-SNG-039755",
+    "official_village_name": "Saron",
+    "official_district": "Sangrur",
+    "match_method": "spatial_point_in_polygon",
+    "distance_deg": 0.0,
+    "notes": "Mock centroid coordinates fall directly inside official boundary of Saron"
+  },
+  "PB-TTN-0031": {
+    "mock_village_id": "PB-TTN-0031",
+    "mock_village_name": "Sample Village C",
+    "mock_district": "Tarn Taran",
+    "mock_centroid": [
+      74.93,
+      31.45
+    ],
+    "official_village_id": "PB-TTN-248274",
+    "official_village_name": "Tarn Taran",
+    "official_district": "Tarn Taran",
+    "match_method": "spatial_point_in_polygon",
+    "distance_deg": 0.0,
+    "notes": "Mock centroid coordinates fall directly inside official boundary of Tarn Taran"
+  }
+}
