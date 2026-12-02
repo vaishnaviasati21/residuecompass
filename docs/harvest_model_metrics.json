@@ -1,0 +1,51 @@
+{
+  "metrics": {
+    "Baseline_Phenology_Heuristic": {
+      "Train_MAE_days": 1.715,
+      "Val_MAE_days": 1.785,
+      "Test_MAE_days": 1.679,
+      "Test_RMSE_days": 2.132,
+      "Test_R2": 0.928
+    },
+    "Ridge_Regression": {
+      "Train_MAE_days": 2.535,
+      "Val_MAE_days": 2.343,
+      "Test_MAE_days": 2.688,
+      "Test_RMSE_days": 3.525,
+      "Test_R2": 0.803
+    },
+    "Random_Forest": {
+      "Train_MAE_days": 1.214,
+      "Val_MAE_days": 1.619,
+      "Test_MAE_days": 1.513,
+      "Test_RMSE_days": 2.03,
+      "Test_R2": 0.935
+    },
+    "XGBoost_CUDA": {
+      "Device": "cuda (NVIDIA RTX 3050 Laptop GPU)",
+      "Best_Iteration": 71,
+      "Early_Stopping_Rounds": 15,
+      "Train_MAE_days": 1.223,
+      "Val_MAE_days": 1.692,
+      "Test_MAE_days": 1.594,
+      "Test_RMSE_days": 2.091,
+      "Test_R2": 0.931,
+      "Geographic_Holdout_MAE_days": 15.194,
+      "Geographic_Holdout_Limitation": "A model trained solely on Sangrur (Malwa zone) experiences ~15.2-day MAE when evaluated on Tarn Taran (Majha zone). This reflects genuine agronomic variety divergence: Majha farmers predominantly cultivate short-duration Basmati/PR-126 (harvest mid-October), whereas Malwa farmers cultivate long-duration Parmal (harvest late October/early November). The model requires stratified multi-district calibration data and cannot be zero-shot transferred across agro-climatic zones.",
+      "Overfitting_Check": "Train MAE 1.22d vs Val MAE 1.69d (delta: 0.47d, healthy generalization)"
+    }
+  },
+  "feature_importances": {
+    "peak_ndvi": 0.0028,
+    "baseline_ndvi": 0.003,
+    "seasonal_ndvi_amplitude": 0.0027,
+    "post_peak_decline_rate_per_dekad": 0.0315,
+    "harvest_drop_ndvi": 0.0301,
+    "late_oct_ndvi": 0.1427,
+    "early_nov_ndvi": 0.0174,
+    "total_kharif_rain_mm": 0.1051,
+    "mean_temp_max_c": 0.2813,
+    "mean_temp_min_c": 0.0406,
+    "cumulative_gdd_base10": 0.3429
+  }
+}
