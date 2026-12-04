@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: sunehri-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: ALLOWED_HOSTS
+        value: "*"
+      - key: DEMO_MODE
+        value: "false"
+      - key: LOG_FORMAT
+        value: json
+      - key: OTP_PROVIDER
+        value: log
+      - key: NOTIFIER_CHANNEL
+        value: log
