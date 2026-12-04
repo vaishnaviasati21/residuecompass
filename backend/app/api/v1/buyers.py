@@ -103,7 +103,11 @@ def update_buyer(
     updates["id"] = buyer_id
     with db.connection() as conn:
         r = conn.execute(
-            text(f"UPDATE buyers SET {set_clause} WHERE id = :id RETURNING *"),
+            text(f"""
+                UPDATE buyers SET {set_clause} WHERE id = :id
+                RETURNING id, name, type, capacity_t_per_day, price_per_tonne_inr, active,
+                          ST_X(geom) AS lon, ST_Y(geom) AS lat
+            """),
             updates,
         ).mappings().first()
         conn.commit()

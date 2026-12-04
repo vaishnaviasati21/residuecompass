@@ -166,3 +166,39 @@
 - **Docker Build & Non-Root Container Smoke Test**:
   - `docker build -f backend/Dockerfile -t sunehri-backend:test .`: **exit code 0**.
   - `docker run --rm sunehri-backend:test python -c "..."`: **`uid: 10001 model: xgb-cuda-v2.0`**.
+
+---
+
+## Phase 7: Tests, Performance, and Final Sign-Off
+
+### Verification Results
+- **Backend Test Suite & Coverage** (`pytest tests/ --cov=app --cov-report=term-missing`):
+  - **85 passed, 0 failed**, **86% coverage** on `backend/app` (exceeding 85% target).
+- **Root Economics Tests** (`python -m unittest discover -s tests -v`):
+  - **24 passed, 0 failed**.
+- **Smoke Performance Test (1,078 villages loaded, `DEMO_MODE=false`)**:
+  - `GET /api/v1/villages?limit=100`: `p50 = 49.0 ms`, `p95 = 56.4 ms`
+  - `GET /api/v1/matches?limit=100`: `p50 = 36.3 ms`, `p95 = 53.2 ms`
+  - `GET /api/v1/burn-events?limit=100`: `p50 = 48.3 ms`, `p95 = 58.1 ms`
+  - `GET /api/v1/dashboard/summary`: `p50 = 41.2 ms`, `p95 = 70.7 ms`
+  - `GET /api/v1/villages/geojson`: `p50 = 225.8 ms`, `p95 = 288.2 ms` (ETag + `Cache-Control: public, max-age=300`, `304 Not Modified` verified).
+
+---
+
+## Definition of Done Checklist
+
+1. **Empty machine bootstrap & `/ready` green**: Verified multi-stage `python:3.12-slim` Docker build (`uid 10001`), `bootstrap_db.py` loading 1,078 villages (585 Sangrur, 493 Tarn Taran), 19,404 NDVI (17,331 non-null), 197,274 weather, 1,550 village-linked FIRMS detections across 536 villages, 1,078 burn scars, and `/api/v1/ready` implemented & tested.
+2. **No silent fallbacks when `DEMO_MODE=false`**: Verified `RealMLForecastProvider` raises `ProviderUnavailableError` -> HTTP 503 (`PROVIDER_UNAVAILABLE`), never seed JSON. Every forecast/decision/burn/match includes `data_source`, `model_version` (forecasts), and `generated_at`.
+3. **End-to-end `daily_pipeline` idempotency**: Executed `run_daily_pipeline_sync()` twice in a row against 1,078 villages (`1081` forecasts, `1081` decisions, `27` matches / `770.0 t`, `1081` burn events, `0` errors, `0` duplicates).
+4. **Single economics definition**: `POST /decisions/simulate` delegates to `residue_compass_economics.service.run_what_if`; contract tests verify exact equality with the Part 4 engine.
+5. **RBAC, invite-only registration & rate limiting**: `POST /auth/invites` + `POST /auth/register-invite` prevent self-claiming `village_id`/`buyer_id`; Redis-backed rate limiting (HTTP 429) on login/invite/OTP; full RBAC/IDOR matrix passes.
+6. **CI, coverage & audit**: `.github/workflows/ci.yml` configured; 86% coverage on `backend/app`; `pip-audit` found 0 known vulnerabilities; `ruff check backend/app` passed with 0 errors.
+7. **`frontend/` untouched & backward compatibility**: `git diff main --name-only -- frontend/` is empty (0 files changed); contract-regression test verifies all original endpoints and field names remain intact.
+
+---
+
+## Remaining Risks & Simulated Data Disclosures
+1. **No Punjab Ground-Truth Labels**: Harvest dates, straw tonnage, and burn events are satellite- and weather-derived estimates (`XGBoost v2.0`, Sentinel-2, NASA FIRMS, ERA5-Land). Cross-district holdout (Sangrur -> Tarn Taran) exhibits ~15.2-day MAE due to Basmati/PR-126 vs. Parmal variety differences.
+2. **Simulated Logistics**: All buyers (`BUY-001`..`BUY-003`), balers (`BAL-001`..`BAL-003`), trucks (`TRK-001`..`TRK-004`), and generated dispatch matches (`data_source="simulated"`) are synthetic sample data until real buyers, CHCs, and transporters are onboarded.
+3. **XGBoost Pickle Warning**: Saved `.joblib` models were serialized with an older XGBoost version; they load and run cleanly on CPU (`device="cpu"`), but re-exporting with `Booster.save_model` is recommended before the next model retraining cycle.
+4. **SMS/OTP Delivery**: `LogOTPProvider` and `NOTIFIER_CHANNEL=log` are active by default; configure Twilio credentials before enabling live SMS/WhatsApp delivery.
