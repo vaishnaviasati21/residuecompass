@@ -1,102 +1,149 @@
 import { useState } from 'react'
-import { Package, CheckCircle2 } from 'lucide-react'
-import LightShell from '../../components/layout/LightShell.jsx'
-import { Card, KpiCard } from '../../components/ui/Card.jsx'
-import { StatusChip } from '../../components/ui/StatusChip.jsx'
-import { ErrorState, SampleBadge, Skeleton, Toast } from '../../components/ui/Feedback.jsx'
-import { useMatches } from '../../hooks/useCompassData.js'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowRight, CheckCircle2, Truck, XCircle } from 'lucide-react'
+import { SunehriShell } from '../../components/layout/SunehriShell.jsx'
+import { DataSourceBadge, StatusChip } from '../../components/ui/Badges.jsx'
+import { EmptyState, ErrorBanner, Skeleton } from '../../components/ui/Feedback.jsx'
 import { api } from '../../lib/api.js'
-import { formatFullDate, inr, rupees } from '../../lib/format.js'
+import { formatDate, formatINR, formatTonnes } from '../../lib/format.js'
 
-const NAV = [{ to: '/buyer', label: 'Assigned Supply', icon: Package, end: true }]
+const NEXT_STAGE = { assigned: 'baled', baled: 'in_transit', in_transit: 'delivered' }
 
 export default function BuyerPortal() {
-  const { data, isLoading, error, refetch } = useMatches()
-  const [confirmedIds, setConfirmedIds] = useState({})
-  const [toast, setToast] = useState(null)
+  const qc = useQueryClient()
+  const [actionErr, setActionErr] = useState(null)
 
-  const matches = data?.items || []
-  const totalTonnes = matches.reduce((s, m) => s + Number(m.tonnes || 0), 0)
+  const matchesQ = useQuery({ queryKey: ['buyer-matches'], queryFn: () => api.matches({ limit: 100 }) })
+  const capQ = useQuery({ queryKey: ['buyer-capacity'], queryFn: api.buyersCapacity })
+  const notifQ = useQuery({ queryKey: ['buyer-notifs'], queryFn: () => api.notifications({ limit: 20 }) })
 
-  const confirm = async (m) => {
-    await api.confirmMatch(m.match_id)
-    setConfirmedIds((p) => ({ ...p, [m.match_id]: true }))
-    setToast(`Confirmed receipt schedule for ${m.match_id}`)
-    setTimeout(() => setToast(null), 3000)
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['buyer-matches'] })
+    qc.invalidateQueries({ queryKey: ['buyer-capacity'] })
   }
 
-  return (
-    <LightShell title="Buyer Supply Portal" navItems={NAV} footerNote={<SampleBadge />}>
-      {error ? (
-        <ErrorState message={error.message} onRetry={refetch} />
-      ) : isLoading ? (
-        <Skeleton className="h-64 w-full" />
-      ) : (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-            <KpiCard label="Assigned Straw Volume" value={`${inr(totalTonnes)} T`} />
-            <KpiCard label="Active Schedules" value={inr(matches.length)} accent="green" />
-            <KpiCard
-              label="Avg Contract Price"
-              value={rupees(
-                matches.length
-                  ? matches.reduce((s, m) => s + Number(m.price_per_tonne_inr || 0), 0) / matches.length
-                  : 0
-              )}
-            />
-          </div>
+  const confirmMut = useMutation({
+    mutationFn: (id) => api.confirmMatch(id),
+    onSuccess: () => { setActionErr(null); invalidate() },
+    onError: (e) => setActionErr(e),
+  })
+  const cancelMut = useMutation({
+    mutationFn: (id) => api.cancelMatch(id),
+    onSuccess: () => { setActionErr(null); invalidate() },
+    onError: (e) => setActionErr(e),
+  })
+  const stageMut = useMutation({
+    mutationFn: ({ id, stage }) => api.updateMatchStage(id, stage),
+    onSuccess: () => { setActionErr(null); invalidate() },
+    onError: (e) => setActionErr(e),
+  })
 
-          <Card className="p-4">
-            <h2 className="text-[14px] font-bold text-[#16231C] mb-3">Incoming Pickup Matches</h2>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[#E3EAE0] text-[11px] font-semibold text-[#5B6B61]">
-                    <th className="py-2 pr-3">Match</th>
-                    <th className="py-2 px-3">Village</th>
-                    <th className="py-2 px-3">Tonnes</th>
-                    <th className="py-2 px-3">Pickup Date</th>
-                    <th className="py-2 px-3">Price / T</th>
-                    <th className="py-2 px-3">Status</th>
-                    <th className="py-2 pl-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#EFF3ED] text-[12.5px]">
-                  {matches.map((m) => {
-                    const st = confirmedIds[m.match_id] ? 'CONFIRMED' : m.status
-                    return (
-                      <tr key={m.match_id} className="hover:bg-[#F8FAF7]">
-                        <td className="py-2.5 pr-3 font-semibold">{m.match_id}</td>
-                        <td className="py-2.5 px-3 text-[#5B6B61]">{m.village_id}</td>
-                        <td className="py-2.5 px-3 tabular-nums font-semibold">{inr(m.tonnes)} T</td>
-                        <td className="py-2.5 px-3">{formatFullDate(m.pickup_date)}</td>
-                        <td className="py-2.5 px-3 tabular-nums">{rupees(m.price_per_tonne_inr)}</td>
-                        <td className="py-2.5 px-3">
-                          <StatusChip status={st} />
-                        </td>
-                        <td className="py-2.5 pl-3 text-right">
-                          {st === 'PROPOSED' ? (
-                            <button
-                              type="button"
-                              onClick={() => confirm(m)}
-                              className="h-7 px-2.5 rounded-[7px] bg-[#1F7A4A] hover:bg-[#18623B] text-white text-[11px] font-semibold inline-flex items-center gap-1"
-                            >
-                              <CheckCircle2 size={12} /> Confirm
-                            </button>
-                          ) : (
-                            <span className="text-[11px] text-[#5B6B61]">—</span>
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+  const matches = matchesQ.data || []
+  const cap = capQ.data?.[0]
+
+  return (
+    <SunehriShell title="Buyer Supply Portal">
+      {(matchesQ.error || actionErr) && <ErrorBanner error={actionErr || matchesQ.error} onRetry={matchesQ.refetch} />}
+
+      {cap && (
+        <div className="glass-panel p-4 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="text-xs text-[#8FA699]">Facility Capacity Utilisation</div>
+            <div className="text-xl font-extrabold text-[#E6F2EA]">{cap.name}</div>
+          </div>
+          <div className="flex items-center gap-4 text-sm tabular-nums">
+            <span className="text-[#22C55E] font-bold">{cap.matched_tonnes} t matched</span>
+            <span className="text-[#F5B301] font-bold">{cap.utilisation_pct}% of {cap.capacity_t_per_day} t/day</span>
+            <DataSourceBadge source={cap.data_source} />
+          </div>
         </div>
       )}
-      <Toast message={toast} onClose={() => setToast(null)} />
-    </LightShell>
+
+      <div className="glass-panel p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-bold text-[#E6F2EA]">Assigned Village Pickups ({matches.length})</h2>
+          <DataSourceBadge source="simulated" />
+        </div>
+
+        {matchesQ.isLoading ? (
+          <Skeleton className="h-48" />
+        ) : matches.length === 0 ? (
+          <EmptyState title="No matches assigned to your facility" />
+        ) : (
+          <div className="space-y-3">
+            {matches.map((m) => {
+              const next = m.status === 'CONFIRMED' ? NEXT_STAGE[m.fulfilment_stage] : null
+              return (
+                <div
+                  key={m.match_id}
+                  className="rounded-xl border border-[#1F3A2D] bg-[#0E1A15] p-4 flex flex-wrap items-center justify-between gap-3 text-xs"
+                >
+                  <div className="space-y-1">
+                    <div className="font-bold text-[#E6F2EA] text-sm">
+                      {m.match_id} · Village {m.village_id}
+                    </div>
+                    <div className="text-[#8FA699]">
+                      Pickup {formatDate(m.pickup_date)} · {formatTonnes(m.tonnes)} · {formatINR(m.price_per_tonne_inr)}/t · {m.buyer.distance_km} km
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusChip status={m.status} />
+                    <StatusChip status={m.fulfilment_stage} />
+                    {m.status === 'PROPOSED' && (
+                      <button
+                        type="button"
+                        onClick={() => confirmMut.mutate(m.match_id)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#1F7A4A] px-3 py-1.5 font-semibold text-white"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>Confirm</span>
+                      </button>
+                    )}
+                    {next && (
+                      <button
+                        type="button"
+                        onClick={() => stageMut.mutate({ id: m.match_id, stage: next })}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#F5B301] px-3 py-1.5 font-bold text-[#0B1411]"
+                      >
+                        <Truck className="h-3.5 w-3.5" />
+                        <span>{next.replace('_', ' ')}</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    {(m.status === 'PROPOSED' || m.status === 'CONFIRMED') && (
+                      <button
+                        type="button"
+                        onClick={() => cancelMut.mutate(m.match_id)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 font-semibold text-red-300"
+                      >
+                        <XCircle className="h-3.5 w-3.5" />
+                        <span>Cancel</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="glass-panel p-4 space-y-2">
+        <h2 className="text-sm font-bold text-[#E6F2EA]">Notification History</h2>
+        {(notifQ.data?.items || []).length === 0 ? (
+          <EmptyState title="No notifications yet" />
+        ) : (
+          <div className="space-y-2 text-xs">
+            {notifQ.data.items.map((n) => (
+              <div key={n.id} className="rounded-lg bg-[#0E1A15] border border-[#1F3A2D] p-3 flex justify-between gap-2">
+                <span className="text-[#DCECE2]">{n.body}</span>
+                <StatusChip status={n.status} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </SunehriShell>
   )
 }

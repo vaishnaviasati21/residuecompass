@@ -1,46 +1,96 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { api } from './api.js'
+import { api, clearSessionStorage, getAccessToken, saveTokens } from './api.js'
 
 const AuthContext = createContext(null)
+const USER_KEY = 'sunehri_user'
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('rcx_user')) } catch { return null }
+    try {
+      const raw = localStorage.getItem(USER_KEY)
+      return raw ? JSON.parse(raw) : null
+    } catch {
+      return null
+    }
   })
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    const unauthorized = () => setUser(null)
-    window.addEventListener('rcx:unauthorized', unauthorized)
-    return () => window.removeEventListener('rcx:unauthorized', unauthorized)
+    const onUnauthorized = () => {
+      clearSessionStorage()
+      setUser(null)
+    }
+    window.addEventListener('sunehri:unauthorized', onUnauthorized)
+    return () => window.removeEventListener('sunehri:unauthorized', onUnauthorized)
   }, [])
+
+  // Refresh /auth/me on mount if token exists
+  useEffect(() => {
+    if (!getAccessToken()) return
+    api.me()
+      .then((me) => {
+        localStorage.setItem(USER_KEY, JSON.stringify(me))
+        setUser(me)
+      })
+      .catch(() => {
+        clearSessionStorage()
+        setUser(null)
+      })
+  }, [])
+
+  const completeAuth = async (tokenResp) => {
+    saveTokens(tokenResp.access_token, tokenResp.refresh_token)
+    const me = await api.me()
+    localStorage.setItem(USER_KEY, JSON.stringify(me))
+    setUser(me)
+    return me
+  }
 
   const login = async (username, password) => {
     setLoading(true)
     try {
-      const data = await api.login(username, password)
-      localStorage.setItem('rcx_token', data.access_token)
-      localStorage.setItem('rcx_user', JSON.stringify(data.user))
-      setUser(data.user)
-      return data.user
+      const tokenResp = await api.login(username, password)
+      return await completeAuth(tokenResp)
     } finally {
       setLoading(false)
     }
   }
 
-  const logout = () => {
-    localStorage.removeItem('rcx_token')
-    localStorage.removeItem('rcx_user')
-    setUser(null)
+  const loginWithOtp = async (phone, code) => {
+    setLoading(true)
+    try {
+      const tokenResp = await api.verifyOtp(phone, code)
+      return await completeAuth(tokenResp)
+    } finally {
+      setLoading(false)
+    }
   }
 
-  return <AuthContext.Provider value={{ user, login, logout, loading }}>{children}</AuthContext.Provider>
+  const logout = async () => {
+    try {
+      if (getAccessToken()) {
+        await api.logout()
+      }
+    } catch {
+      // Ignore logout network error; always clear local session
+    } finally {
+      clearSessionStorage()
+      setUser(null)
+    }
+  }
+
+  return (
+    <AuthContext.Provider value={{ user, login, loginWithOtp, logout, loading }}>
+      {children}
+    </AuthContext.Provider>
+  )
 }
 
 export const useAuth = () => useContext(AuthContext)
 
-export const homeFor = (role) => ({
-  officer: '/officer',
-  farmer: '/farmer',
-  buyer: '/buyer',
-}[role] || '/login')
+export const homeFor = (role) =>
+  ({
+    officer: '/officer',
+    farmer: '/farmer',
+    buyer: '/buyer',
+  }[role] || '/login')

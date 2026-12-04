@@ -1,183 +1,214 @@
-import {
-  mockVillages,
-  mockMatches,
-  mockBurnEvents,
-  mockBuyers,
-  mockForecastFor,
-  mockDecisionFor,
-} from './mock.js'
-
 export const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1'
-export const USE_MOCK_FILL = String(import.meta.env.VITE_USE_MOCK_FILL ?? 'true') !== 'false'
+export const USE_MOCK_FILL = String(import.meta.env.VITE_USE_MOCK_FILL ?? 'false').toLowerCase() === 'true'
 
-const token = () => localStorage.getItem('rcx_token')
+const ACCESS_KEY = 'sunehri_access_token'
+const REFRESH_KEY = 'sunehri_refresh_token'
+const USER_KEY = 'sunehri_user'
 
-async function request(path, options = {}) {
+export const getAccessToken = () => localStorage.getItem(ACCESS_KEY)
+export const getRefreshToken = () => localStorage.getItem(REFRESH_KEY)
+
+export function saveTokens(accessToken, refreshToken) {
+  if (accessToken) localStorage.setItem(ACCESS_KEY, accessToken)
+  if (refreshToken) localStorage.setItem(REFRESH_KEY, refreshToken)
+}
+
+export function clearSessionStorage() {
+  localStorage.removeItem(ACCESS_KEY)
+  localStorage.removeItem(REFRESH_KEY)
+  localStorage.removeItem(USER_KEY)
+}
+
+export class ApiError extends Error {
+  constructor(message, status, code = 'API_ERROR', field = null) {
+    super(message)
+    this.status = status
+    this.code = code
+    this.field = field
+  }
+}
+
+let refreshPromise = null
+
+async function tryRefreshToken() {
+  const refresh = getRefreshToken()
+  if (!refresh) return false
+  if (!refreshPromise) {
+    refreshPromise = fetch(`${API_BASE}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ refresh_token: refresh }),
+    })
+      .then(async (res) => {
+        if (!res.ok) return false
+        const data = await res.json()
+        saveTokens(data.access_token, data.refresh_token)
+        return true
+      })
+      .catch(() => false)
+      .finally(() => {
+        refreshPromise = null
+      })
+  }
+  return refreshPromise
+}
+
+async function request(path, options = {}, { retryOn401 = true, authRequired = true } = {}) {
   const headers = { Accept: 'application/json', ...(options.headers || {}) }
-  if (token()) headers.Authorization = `Bearer ${token()}`
+  const tok = getAccessToken()
+  if (authRequired && tok) {
+    headers.Authorization = `Bearer ${tok}`
+  }
+
   const response = await fetch(`${API_BASE}${path}`, { ...options, headers })
-  if (response.status === 401) {
-    localStorage.removeItem('rcx_token')
-    localStorage.removeItem('rcx_user')
-    window.dispatchEvent(new Event('rcx:unauthorized'))
-  }
-  if (!response.ok) {
-    let detail
-    try {
-      detail = await response.json()
-    } catch {
-      detail = { detail: response.statusText }
+
+  if (response.status === 401 && retryOn401 && authRequired) {
+    const refreshed = await tryRefreshToken()
+    if (refreshed) {
+      return request(path, options, { retryOn401: false, authRequired })
     }
-    throw new Error(
-      detail?.detail?.error?.message || detail?.detail || `Request failed (${response.status})`
-    )
+    clearSessionStorage()
+    window.dispatchEvent(new Event('sunehri:unauthorized'))
   }
-  return response.status === 204 ? null : response.json()
+
+  if (!response.ok) {
+    let payload = null
+    try {
+      payload = await response.json()
+    } catch {
+      payload = null
+    }
+    const errObj = payload?.detail?.error
+    const msg =
+      errObj?.message ||
+      (typeof payload?.detail === 'string' ? payload.detail : null) ||
+      response.statusText ||
+      `Request failed (${response.status})`
+    throw new ApiError(msg, response.status, errObj?.code || `HTTP_${response.status}`, errObj?.field || null)
+  }
+
+  if (response.status === 204) return null
+  return response.json()
+}
+
+function qs(params) {
+  const sp = new URLSearchParams()
+  Object.entries(params || {}).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') {
+      sp.set(k, String(v))
+    }
+  })
+  const str = sp.toString()
+  return str ? `?${str}` : ''
 }
 
 export const api = {
-  health: () => request('/health'),
+  health: () => request('/health', {}, { authRequired: false, retryOn401: false }),
+  ready: () => request('/ready', {}, { authRequired: false, retryOn401: false }),
+  provenance: () => request('/meta/provenance', {}, { authRequired: false, retryOn401: false }),
 
-  async login(username, password) {
-    const body = new URLSearchParams({ username, password })
-    try {
-      return await request('/auth/login', {
+  // Auth
+  login: (username, password) =>
+    request(
+      '/auth/login',
+      {
         method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body,
-      })
-    } catch (err) {
-      // Only fall back to demo offline login if network itself is unreachable AND mock fill is enabled
-      if (USE_MOCK_FILL && err instanceof TypeError) {
-        const lower = String(username || '').toLowerCase()
-        const role = lower.includes('farmer')
-          ? 'farmer'
-          : lower.includes('buyer')
-            ? 'buyer'
-            : 'officer'
-        const names = { officer: 'Arjun Singh', farmer: 'Gurpreet Singh', buyer: 'Verbio India Biogas' }
-        return {
-          access_token: 'sample-offline-token',
-          token_type: 'bearer',
-          user: {
-            id: role === 'farmer' ? 'U-FARM-0142' : role === 'buyer' ? 'U-BUY-012' : 'U-OFF-001',
-            name: names[role],
-            role,
-            village_id: role === 'farmer' ? 'PB-SNG-0142' : null,
-            buyer_id: role === 'buyer' ? 'B-012' : null,
-            language: 'en',
-          },
-          _sample: true,
-        }
-      }
-      throw err
-    }
-  },
-
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      },
+      { authRequired: false, retryOn401: false }
+    ),
   me: () => request('/auth/me'),
+  logout: () =>
+    request(
+      '/auth/logout',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: getRefreshToken() }),
+      },
+      { retryOn401: false }
+    ),
+  requestOtp: (phone) =>
+    request(
+      '/auth/otp/request',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone }),
+      },
+      { authRequired: false, retryOn401: false }
+    ),
+  verifyOtp: (phone, code) =>
+    request(
+      '/auth/otp/verify',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, code }),
+      },
+      { authRequired: false, retryOn401: false }
+    ),
+  createInvite: (payload) =>
+    request('/auth/invites', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
 
-  async villages(district) {
-    let live = []
-    let hasLive = false
-    try {
-      live = await request(`/villages${district ? `?district=${encodeURIComponent(district)}` : ''}`)
-      hasLive = true
-    } catch {
-      if (!USE_MOCK_FILL) throw new Error('Unable to load villages')
-    }
-    if (!USE_MOCK_FILL) return { items: live, hasMock: false }
+  // Dashboard
+  dashboardSummary: () => request('/dashboard/summary'),
+  harvestTimeline: () => request('/dashboard/harvest-timeline'),
 
-    const liveIds = new Set(live.map((v) => v.village_id))
-    const fill = mockVillages
-      .filter((v) => !liveIds.has(v.village_id) && (!district || v.district === district))
-      .map((v) => ({ ...v, _sample: true }))
-    return { items: [...live, ...fill], hasMock: fill.length > 0 || !hasLive }
-  },
+  // Villages & Intelligence
+  villages: (params) => request(`/villages${qs(params)}`),
+  villagesGeoJson: (params) => request(`/villages/geojson${qs(params)}`),
+  village: (id) => request(`/villages/${encodeURIComponent(id)}`),
+  ndviSeries: (id) => request(`/villages/${encodeURIComponent(id)}/ndvi-series`),
+  weatherSeries: (id) => request(`/villages/${encodeURIComponent(id)}/weather-series`),
+  forecast: (id) => request(`/villages/${encodeURIComponent(id)}/forecast`),
 
-  async village(id) {
-    try {
-      return await request(`/villages/${id}`)
-    } catch {
-      if (!USE_MOCK_FILL) throw new Error('Village not found')
-      const found = mockVillages.find((v) => v.village_id === id) || mockVillages[0]
-      return { ...found, _sample: true }
-    }
-  },
+  // Decisions & What-If
+  decision: (id) => request(`/villages/${encodeURIComponent(id)}/decision`),
+  simulateDecision: (villageId, assumptions) =>
+    request(`/decisions/simulate${qs({ village_id: villageId })}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(assumptions),
+    }),
 
-  async forecast(id) {
-    try {
-      return await request(`/villages/${id}/forecast`)
-    } catch {
-      if (!USE_MOCK_FILL) throw new Error('Forecast not available')
-      const v = mockVillages.find((x) => x.village_id === id)
-      return { ...mockForecastFor(v), _sample: true }
-    }
-  },
+  // Matches & Buyers
+  matches: (params) => request(`/matches${qs(params)}`),
+  matchesSummary: () => request('/matches/summary'),
+  confirmMatch: (matchId) => request(`/matches/${encodeURIComponent(matchId)}/confirm`, { method: 'POST' }),
+  cancelMatch: (matchId) => request(`/matches/${encodeURIComponent(matchId)}/cancel`, { method: 'POST' }),
+  updateMatchStage: (matchId, fulfilment_stage) =>
+    request(`/matches/${encodeURIComponent(matchId)}/stage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fulfilment_stage }),
+    }),
+  buyers: (params) => request(`/buyers${qs(params)}`),
+  buyersCapacity: () => request('/buyers/capacity'),
 
-  async decision(id) {
-    try {
-      return await request(`/villages/${id}/decision`)
-    } catch {
-      if (!USE_MOCK_FILL) throw new Error('Decision not available')
-      return { ...mockDecisionFor(id), _sample: true }
-    }
-  },
+  // Burn events
+  burnEvents: (params) => request(`/burn-events${qs(params)}`),
+  burnSummary: (params) => request(`/burn-events/summary${qs(params)}`),
+  reviewBurnEvent: (eventId, review_status, review_notes) =>
+    request(`/burn-events/${encodeURIComponent(eventId)}/review`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ review_status, review_notes: review_notes || null }),
+    }),
 
-  async matches(params = {}) {
-    let live = []
-    let hasLive = false
-    try {
-      const qs = new URLSearchParams()
-      if (params.status) qs.set('status', params.status)
-      if (params.village_id) qs.set('village_id', params.village_id)
-      live = await request(`/matches${qs.size ? `?${qs}` : ''}`)
-      hasLive = true
-    } catch {
-      if (!USE_MOCK_FILL) throw new Error('Unable to load matches')
-    }
-    if (!USE_MOCK_FILL) return { items: live, hasMock: false }
-
-    const liveIds = new Set(live.map((m) => m.match_id))
-    const fill = mockMatches
-      .filter((m) => {
-        if (liveIds.has(m.match_id)) return false
-        if (params.status && m.status !== params.status) return false
-        if (params.village_id && m.village_id !== params.village_id) return false
-        return true
-      })
-      .map((m) => ({ ...m, _sample: true }))
-    return { items: [...live, ...fill], hasMock: fill.length > 0 || !hasLive }
-  },
-
-  async burnEvents() {
-    let live = []
-    let hasLive = false
-    try {
-      live = await request('/burn-events')
-      hasLive = true
-    } catch {
-      if (!USE_MOCK_FILL) throw new Error('Unable to load burn events')
-    }
-    if (!USE_MOCK_FILL) return { items: live, hasMock: false }
-
-    const liveIds = new Set(live.map((b) => b.event_id))
-    const fill = mockBurnEvents
-      .filter((b) => !liveIds.has(b.event_id))
-      .map((b) => ({ ...b, _sample: true }))
-    return { items: [...live, ...fill], hasMock: fill.length > 0 || !hasLive }
-  },
-
-  async buyers() {
-    // Buyers list is not exposed as a standalone backend endpoint; served from sample registry
-    return { items: mockBuyers.map((b) => ({ ...b, _sample: true })), hasMock: true }
-  },
-
-  async confirmMatch(matchId) {
-    try {
-      return await request(`/matches/${matchId}/confirm`, { method: 'POST' })
-    } catch {
-      if (USE_MOCK_FILL) return { match_id: matchId, status: 'CONFIRMED', _sample: true }
-      throw new Error('Unable to confirm match')
-    }
-  },
+  // Notifications & Jobs & Demo
+  notifications: (params) => request(`/notifications${qs(params)}`),
+  runJob: (job, village_id = null) =>
+    request('/jobs/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ job, village_id }),
+    }),
+  jobStatus: (runId) => request(`/jobs/${encodeURIComponent(runId)}`),
+  demoRun: (village_id) => request(`/demo/run${qs({ village_id })}`, { method: 'POST' }),
 }

@@ -1,259 +1,271 @@
-import { Suspense, lazy, useMemo, useState } from 'react'
-import { Play, Filter, ClipboardList, Layers, Truck, CheckCircle2 } from 'lucide-react'
-import DarkShell from '../../components/layout/DarkShell.jsx'
-import { Card } from '../../components/ui/Card.jsx'
-import { StatusChip } from '../../components/ui/StatusChip.jsx'
-import { ErrorState, ProgressBar, SampleBadge, Skeleton, Stepper, Toast } from '../../components/ui/Feedback.jsx'
-import { useBuyers, useMatches, useVillages } from '../../hooks/useCompassData.js'
-import { inr } from '../../lib/format.js'
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowRight, CheckCircle2, Truck, XCircle } from 'lucide-react'
+import { SunehriShell } from '../../components/layout/SunehriShell.jsx'
+import { SatelliteMap } from '../../components/map/SatelliteMap.jsx'
+import { DataSourceBadge, StatusChip } from '../../components/ui/Badges.jsx'
+import { DataTable } from '../../components/ui/DataTable.jsx'
+import { EmptyState, ErrorBanner, Skeleton } from '../../components/ui/Feedback.jsx'
+import { api } from '../../lib/api.js'
+import { formatDate, formatINR, formatTonnes } from '../../lib/format.js'
 
-const MatchRoutesMap = lazy(() => import('../../components/map/MatchRoutesMap.jsx'))
+const NEXT_STAGE = {
+  assigned: 'baled',
+  baled: 'in_transit',
+  in_transit: 'delivered',
+}
 
 export default function MatchOperations() {
-  const { data: mData, isLoading: mLoading, error: mError, refetch } = useMatches()
-  const { data: vData } = useVillages()
-  const { data: bData } = useBuyers()
+  const qc = useQueryClient()
+  const [statusFilter, setStatusFilter] = useState('')
+  const [stageFilter, setStageFilter] = useState('')
+  const [selectedMatch, setSelectedMatch] = useState(null)
+  const [actionErr, setActionErr] = useState(null)
 
-  const [selectedMatchId, setSelectedMatchId] = useState('M-1001')
-  const [dispatchedIds, setDispatchedIds] = useState({})
-  const [animating, setAnimating] = useState(false)
-  const [toast, setToast] = useState(null)
+  const matchesQ = useQuery({
+    queryKey: ['matches', statusFilter],
+    queryFn: () => api.matches({ status: statusFilter || undefined, limit: 100 }),
+  })
+  const summaryQ = useQuery({ queryKey: ['matches-summary'], queryFn: api.matchesSummary })
+  const capQ = useQuery({ queryKey: ['buyers-capacity'], queryFn: api.buyersCapacity })
+  const buyersQ = useQuery({ queryKey: ['buyers'], queryFn: () => api.buyers() })
 
-  const matches = mData?.items || []
-  const villages = vData?.items || []
-  const buyers = bData?.items || []
-
-  const selectedMatch = useMemo(
-    () => matches.find((m) => m.match_id === selectedMatchId) || matches[0] || null,
-    [matches, selectedMatchId]
-  )
-
-  const featuredLogistics = useMemo(() => matches.slice(0, 2), [matches])
-
-  const pipelineSteps = useMemo(() => {
-    const stage = dispatchedIds[selectedMatch?.match_id] ? 'In Transit' : (selectedMatch?.stage || 'In Transit')
-    const order = ['Assigned', 'Baled', 'In Transit', 'Delivered']
-    const idx = Math.max(0, order.indexOf(stage))
-    const icons = [ClipboardList, Layers, Truck, CheckCircle2]
-    return order.map((label, i) => ({
-      label,
-      icon: icons[i],
-      state: i < idx ? 'done' : i === idx ? 'active' : 'pending',
-    }))
-  }, [selectedMatch, dispatchedIds])
-
-  const handleRunMatch = () => {
-    setAnimating(true)
-    setToast('Running logistics match optimization across active buyers…')
-    setTimeout(() => setAnimating(false), 1200)
-    setTimeout(() => setToast(null), 3200)
+  const invalidateAll = () => {
+    qc.invalidateQueries({ queryKey: ['matches'] })
+    qc.invalidateQueries({ queryKey: ['matches-summary'] })
+    qc.invalidateQueries({ queryKey: ['buyers-capacity'] })
   }
 
-  const handleDispatch = (match) => {
-    setDispatchedIds((prev) => ({ ...prev, [match.match_id]: true }))
-    setSelectedMatchId(match.match_id)
-    setToast(`Dispatched convoy for ${match.buyer?.name} (${inr(match.tonnes)} T)`)
-    setTimeout(() => setToast(null), 3200)
-  }
+  const confirmMut = useMutation({
+    mutationFn: (id) => api.confirmMatch(id),
+    onSuccess: () => {
+      setActionErr(null)
+      invalidateAll()
+    },
+    onError: (e) => setActionErr(e),
+  })
 
-  const headerRight = (
-    <>
-      <button
-        type="button"
-        className="h-8 px-3 rounded-[8px] bg-[#101C17] border border-[#1F3A2D] hover:bg-[#14241D] text-[11.5px] font-semibold text-[#E6F2EA] inline-flex items-center gap-1.5"
-      >
-        <Filter size={13} className="text-[#8FA699]" />
-        <span>Baler Routes</span>
-      </button>
-      <button
-        type="button"
-        onClick={handleRunMatch}
-        className="h-8 px-3.5 rounded-[8px] bg-[#22C55E] hover:bg-[#16A34A] text-[#07140D] text-[11.5px] font-bold inline-flex items-center gap-1.5"
-      >
-        <Play size={12} fill="currentColor" />
-        <span>Run Match</span>
-      </button>
-    </>
-  )
+  const cancelMut = useMutation({
+    mutationFn: (id) => api.cancelMatch(id),
+    onSuccess: () => {
+      setActionErr(null)
+      invalidateAll()
+    },
+    onError: (e) => setActionErr(e),
+  })
 
-  if (mError) {
-    return (
-      <DarkShell title="Match Operations" headerRight={headerRight}>
-        <ErrorState dark message={mError.message} onRetry={refetch} />
-      </DarkShell>
-    )
-  }
+  const stageMut = useMutation({
+    mutationFn: ({ id, stage }) => api.updateMatchStage(id, stage),
+    onSuccess: () => {
+      setActionErr(null)
+      invalidateAll()
+    },
+    onError: (e) => setActionErr(e),
+  })
+
+  const allMatches = matchesQ.data || []
+  const rows = stageFilter ? allMatches.filter((m) => m.fulfilment_stage === stageFilter) : allMatches
+  const active = selectedMatch || rows[0] || null
+
+  const buyerPoints = (buyersQ.data || []).map((b) => ({
+    lon: b.location.coordinates[0],
+    lat: b.location.coordinates[1],
+    color: '#F5B301',
+    radius: 8,
+    label: b.name,
+  }))
+
+  const columns = [
+    { key: 'match_id', label: 'Match ID' },
+    { key: 'village_id', label: 'Village' },
+    { key: 'buyer', label: 'Buyer', render: (r) => r.buyer?.name },
+    { key: 'tonnes', label: 'Tonnes', render: (r) => <span className="tabular-nums">{formatTonnes(r.tonnes)}</span> },
+    { key: 'pickup_date', label: 'Pickup', render: (r) => formatDate(r.pickup_date) },
+    {
+      key: 'price_per_tonne_inr',
+      label: 'Price',
+      render: (r) => <span className="tabular-nums text-[#F5B301]">{formatINR(r.price_per_tonne_inr)}/t</span>,
+    },
+    { key: 'status', label: 'Status', render: (r) => <StatusChip status={r.status} /> },
+    { key: 'fulfilment_stage', label: 'Stage', render: (r) => <StatusChip status={r.fulfilment_stage} /> },
+  ]
+
+  const nextStage = active && active.status !== 'CANCELLED' ? NEXT_STAGE[active.fulfilment_stage] : null
 
   return (
-    <DarkShell title="Match Operations" headerRight={headerRight}>
-      <div className="space-y-3">
-        {/* Map + Right Logistics Support Panel */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-          <div className="lg:col-span-8 xl:col-span-9">
-            {mLoading ? (
-              <Skeleton dark className="h-[360px] lg:h-[385px] w-full" />
-            ) : (
-              <Suspense fallback={<Skeleton dark className="h-[360px] lg:h-[385px] w-full" />}>
-                <MatchRoutesMap
-                  matches={matches}
-                  villages={villages}
-                  buyers={buyers}
-                  selectedBuyerId={selectedMatch?.buyer?.id}
-                  animating={animating}
-                />
-              </Suspense>
+    <SunehriShell title="Supply Chain & Match Operations">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <p className="text-xs text-[#8FA699]">
+          Stage workflow: <span className="text-[#E6F2EA] font-semibold">assigned → baled → in_transit → delivered</span>
+        </p>
+        <DataSourceBadge source="simulated" />
+      </div>
+
+      {(matchesQ.error || actionErr) && (
+        <ErrorBanner error={actionErr || matchesQ.error} onRetry={matchesQ.refetch} />
+      )}
+
+      {/* Summary & Buyer Capacity */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-4 glass-panel p-4 space-y-3">
+          <h2 className="text-sm font-bold text-[#E6F2EA]">Match Summary</h2>
+          {summaryQ.data ? (
+            <div className="grid grid-cols-2 gap-2.5 text-xs">
+              <div className="rounded-xl bg-[#0E1A15] border border-[#1F3A2D] p-3">
+                <div className="text-[#8FA699]">Total Matches</div>
+                <div className="text-xl font-extrabold tabular-nums text-[#E6F2EA]">{summaryQ.data.total_matches}</div>
+              </div>
+              <div className="rounded-xl bg-[#0E1A15] border border-[#1F3A2D] p-3">
+                <div className="text-[#8FA699]">Total Volume</div>
+                <div className="text-xl font-extrabold tabular-nums text-[#22C55E]">
+                  {formatTonnes(summaryQ.data.total_tonnes)}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <Skeleton className="h-20" />
+          )}
+
+          <h3 className="text-xs font-bold text-[#8FA699] pt-1">Buyer Capacity Utilisation</h3>
+          <div className="space-y-2">
+            {(capQ.data || []).map((b) => (
+              <div key={b.buyer_id} className="text-xs space-y-1">
+                <div className="flex justify-between">
+                  <span className="font-semibold text-[#E6F2EA]">{b.name}</span>
+                  <span className="tabular-nums text-[#F5B301]">
+                    {b.matched_tonnes} / {b.capacity_t_per_day} t ({b.utilisation_pct}%)
+                  </span>
+                </div>
+                <div className="h-1.5 rounded-full bg-[#0B1411] overflow-hidden">
+                  <div className="h-full bg-[#22C55E]" style={{ width: `${Math.min(100, b.utilisation_pct)}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Route Map & Active Match Controls */}
+        <div className="lg:col-span-8 glass-panel p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-[#E6F2EA]">Logistics Network &amp; Active Dispatch</h2>
+            {active && (
+              <div className="flex flex-wrap items-center gap-2">
+                {active.status === 'PROPOSED' && (
+                  <button
+                    type="button"
+                    onClick={() => confirmMut.mutate(active.match_id)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#1F7A4A] hover:bg-[#18623B] px-3 py-1.5 text-xs font-semibold text-white"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>Confirm</span>
+                  </button>
+                )}
+                {active.status === 'CONFIRMED' && nextStage && (
+                  <button
+                    type="button"
+                    onClick={() => stageMut.mutate({ id: active.match_id, stage: nextStage })}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#F5B301] hover:bg-[#D99A00] px-3 py-1.5 text-xs font-bold text-[#0B1411]"
+                  >
+                    <Truck className="h-3.5 w-3.5" />
+                    <span>Mark {nextStage.replace('_', ' ')}</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                {(active.status === 'PROPOSED' || active.status === 'CONFIRMED') && (
+                  <button
+                    type="button"
+                    onClick={() => cancelMut.mutate(active.match_id)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 px-3 py-1.5 text-xs font-semibold text-red-300"
+                  >
+                    <XCircle className="h-3.5 w-3.5" />
+                    <span>Cancel</span>
+                  </button>
+                )}
+              </div>
             )}
           </div>
 
-          <Card dark className="lg:col-span-4 xl:col-span-3 p-3.5 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="text-[12.5px] font-bold tracking-[0.05em] uppercase text-[#E6F2EA]">
-                  Logistics Support
-                </h2>
-                {mData?.hasMock && <SampleBadge dark />}
+          <SatelliteMap
+            points={buyerPoints}
+            heightClass="h-[240px]"
+            legend={[{ label: 'Simulated Buyers', color: '#F5B301' }]}
+          />
+
+          {active && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+              <div className="rounded-xl bg-[#0E1A15] border border-[#1F3A2D] p-2.5">
+                <div className="text-[#8FA699] text-[10px]">Match</div>
+                <div className="font-bold text-[#E6F2EA]">{active.match_id}</div>
               </div>
-
-              <div className="space-y-3">
-                {featuredLogistics.map((m, idx) => {
-                  const isFirst = idx === 0
-                  const dispatched = Boolean(dispatchedIds[m.match_id])
-                  const chipStatus = dispatched
-                    ? 'Scheduled'
-                    : m.status === 'PROPOSED'
-                      ? 'Pending'
-                      : 'Scheduled'
-                  return (
-                    <div
-                      key={m.match_id}
-                      onClick={() => setSelectedMatchId(m.match_id)}
-                      className={`p-3 rounded-[10px] border cursor-pointer transition-colors ${
-                        selectedMatch?.match_id === m.match_id
-                          ? 'bg-[#14241D] border-[#22C55E]/50'
-                          : 'bg-[#0D1713] border-[#1F3A2D] hover:border-[#2C5240]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[13px] font-bold text-[#E6F2EA] truncate">
-                          {m.buyer?.name}
-                        </span>
-                        <StatusChip status={chipStatus} dark />
-                      </div>
-                      <p className="text-[19px] font-extrabold text-[#E6F2EA] tabular-nums mt-1">
-                        {inr(m.tonnes)} T
-                      </p>
-                      <p className="text-[11px] text-[#8FA699] mt-0.5 truncate">
-                        {m.note || `${m.buyer?.distance_km} km • Pickup ${m.pickup_date}`}
-                      </p>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          handleDispatch(m)
-                        }}
-                        className={`mt-2.5 w-full h-8 rounded-[8px] text-[12px] font-bold transition-colors ${
-                          isFirst
-                            ? 'bg-[#F5B301] hover:bg-[#D99A00] text-[#0B1411]'
-                            : 'bg-[#101C17] border border-[#1F3A2D] hover:border-[#2E5743] text-[#E6F2EA]'
-                        }`}
-                      >
-                        {isFirst ? (dispatched ? 'Dispatched' : 'Dispatch') : 'Crew Dispatch'}
-                      </button>
-                    </div>
-                  )
-                })}
+              <div className="rounded-xl bg-[#0E1A15] border border-[#1F3A2D] p-2.5">
+                <div className="text-[#8FA699] text-[10px]">Baler / Truck</div>
+                <div className="font-bold text-[#E6F2EA]">
+                  {active.baler?.id} · {active.truck?.id}
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#0E1A15] border border-[#1F3A2D] p-2.5">
+                <div className="text-[#8FA699] text-[10px]">Distance</div>
+                <div className="font-bold text-[#E6F2EA] tabular-nums">{active.buyer?.distance_km} km</div>
+              </div>
+              <div className="rounded-xl bg-[#0E1A15] border border-[#1F3A2D] p-2.5">
+                <div className="text-[#8FA699] text-[10px]">Est. Farmer Net</div>
+                <div className="font-bold text-[#22C55E] tabular-nums">{formatINR(active.net_to_farmers_inr)}</div>
               </div>
             </div>
-          </Card>
-        </div>
-
-        {/* Bottom 3-Column Row */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-          {/* 1. Buyer Intelligence */}
-          <Card dark className="lg:col-span-4 p-3.5">
-            <div className="flex items-center justify-between mb-2.5 text-[11.5px] font-bold uppercase tracking-[0.04em] text-[#E6F2EA]">
-              <span>Buyer Intelligence</span>
-              <span className="text-[#8FA699] font-medium normal-case">Tonnage</span>
-            </div>
-            <div className="space-y-1.5">
-              {matches.slice(0, 3).map((m) => {
-                const active = selectedMatch?.match_id === m.match_id
-                return (
-                  <button
-                    key={m.match_id}
-                    type="button"
-                    onClick={() => setSelectedMatchId(m.match_id)}
-                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-[8px] text-left transition-colors ${
-                      active ? 'bg-[#14241D] border border-[#22C55E]/40' : 'hover:bg-[#13211B] border border-transparent'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                          active ? 'bg-[#22C55E]' : 'bg-[#F5B301]'
-                        }`}
-                      />
-                      <div className="min-w-0">
-                        <p className="text-[12px] font-semibold text-[#E6F2EA] truncate">{m.buyer?.name}</p>
-                        <p className="text-[10px] text-[#8FA699]">{m.buyer?.type}</p>
-                      </div>
-                    </div>
-                    <span className="text-[12.5px] font-bold text-[#E6F2EA] tabular-nums shrink-0">
-                      {inr(m.tonnes)} T
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </Card>
-
-          {/* 2. Updates Pipeline Stepper */}
-          <Card dark className="lg:col-span-4 p-3.5 flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-[12px] font-bold uppercase tracking-[0.04em] text-[#E6F2EA]">
-                Updates
-              </h2>
-              <span className="text-[10.5px] text-[#8FA699]">
-                {selectedMatch?.match_id || 'M-1001'}
-              </span>
-            </div>
-            <Stepper steps={pipelineSteps} />
-          </Card>
-
-          {/* 3. Buyer Utilization */}
-          <Card dark className="lg:col-span-4 p-3.5 flex flex-col justify-between">
-            <div>
-              <h2 className="text-[12px] font-bold uppercase tracking-[0.04em] text-[#E6F2EA] mb-3">
-                Buyer Utilization
-              </h2>
-              <div className="space-y-3">
-                <ProgressBar
-                  label="Buyer-pull saturation"
-                  value={buyers[0]?.utilization_pct ?? 100}
-                  color="#22C55E"
-                  dark
-                />
-                <ProgressBar
-                  label="Power utilization"
-                  value={buyers[1]?.utilization_pct ?? 86}
-                  color="#22C55E"
-                  dark
-                />
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleRunMatch}
-              className="mt-3 w-full h-8 rounded-[8px] bg-[#14241D] border border-[#1F3A2D] hover:border-[#2E5743] text-[11.5px] font-semibold text-[#E6F2EA]"
-            >
-              Sync Dispatch
-            </button>
-          </Card>
+          )}
         </div>
       </div>
 
-      <Toast message={toast} onClose={() => setToast(null)} />
-    </DarkShell>
+      {/* Matches Table */}
+      <div className="glass-panel p-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-[#8FA699]">Status:</span>
+          {['', 'PROPOSED', 'CONFIRMED', 'COMPLETED', 'CANCELLED'].map((st) => (
+            <button
+              key={st || 'ALL'}
+              type="button"
+              onClick={() => setStatusFilter(st)}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border ${
+                statusFilter === st
+                  ? 'bg-[#1F7A4A] border-[#22C55E] text-white'
+                  : 'bg-[#0E1A15] border-[#1F3A2D] text-[#8FA699]'
+              }`}
+            >
+              {st || 'All'}
+            </button>
+          ))}
+          <span className="text-xs font-semibold text-[#8FA699] ml-2">Stage:</span>
+          {['', 'assigned', 'baled', 'in_transit', 'delivered'].map((sg) => (
+            <button
+              key={sg || 'ALL_STG'}
+              type="button"
+              onClick={() => setStageFilter(sg)}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border ${
+                stageFilter === sg
+                  ? 'bg-[#F5B301] border-[#F5B301] text-[#0B1411]'
+                  : 'bg-[#0E1A15] border-[#1F3A2D] text-[#8FA699]'
+              }`}
+            >
+              {sg || 'All'}
+            </button>
+          ))}
+        </div>
+
+        {matchesQ.isLoading ? (
+          <Skeleton className="h-64" />
+        ) : rows.length === 0 ? (
+          <EmptyState title="No matches found" />
+        ) : (
+          <DataTable
+            caption="Supply chain matches"
+            columns={columns}
+            rows={rows}
+            rowKey={(r) => r.match_id}
+            onRowClick={(r) => setSelectedMatch(r)}
+            selectedKey={active?.match_id}
+          />
+        )}
+      </div>
+    </SunehriShell>
   )
 }
