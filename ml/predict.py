@@ -20,7 +20,19 @@ import json
 from datetime import datetime, timedelta, timezone
 import numpy as np
 
-BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+def _resolve_base_dir() -> str:
+    env_base = os.environ.get("SUNEHRI_BASE_DIR")
+    if env_base and os.path.isdir(env_base):
+        return os.path.abspath(env_base)
+    local_base = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    if os.path.isdir(os.path.join(local_base, "ml", "models")):
+        return local_base
+    if os.path.isdir("/workspace/ml/models"):
+        return "/workspace"
+    return local_base
+
+
+BASE_DIR = _resolve_base_dir()
 MODELS_DIR = os.path.join(BASE_DIR, "ml", "models")
 PART3_IN_DIR = os.path.join(BASE_DIR, "data_pipeline", "part3_inputs")
 PART3_OUT_DIR = os.path.join(BASE_DIR, "data_pipeline", "part3_output")

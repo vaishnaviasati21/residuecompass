@@ -145,3 +145,24 @@
 ### Verification
 - **Backend Tests (`pytest tests/ -v`)**: **77 passed, 0 failed**.
 - **Backup & Restore Test**: `pg_dump -Fc` from `residue_test` restored into fresh `residue_restore_check` database (`SELECT COUNT(*) FROM villages` -> `3`).
+
+---
+
+## Phase 6: Deployment and CI
+
+### Actions Completed
+1. **Multi-Stage Docker Image (`backend/Dockerfile`, `.dockerignore`)**:
+   - `python:3.12-slim` multi-stage build with repo-root build context, non-root `sunehri` user (`uid 10001`), installed `ml` + `residue_compass_economics` packages, required `data_pipeline/{output,part3_inputs,part3_output}` data, and no dev dependencies.
+   - Added `SUNEHRI_BASE_DIR` resolution in `ml/predict.py` so installed `ml` locates `ml/models` and `data_pipeline/` inside the container.
+2. **Compose & Caddy (`docker-compose.yml`, `docker-compose.dev.yml`, `Caddyfile`, `.env.example`)**:
+   - Production `docker-compose.yml`: internal `db` (PostGIS 16) + `redis` (AOF persistence, no host ports), `api`, `worker` + `beat` healthchecks, Caddy TLS proxy.
+   - Added `docker-compose.dev.yml` for local port exposure (`5432`, `6379`, `8000`).
+   - Updated `Caddyfile` with `{$DOMAIN:localhost}` automatic HTTPS, `encode gzip zstd`, and security headers.
+   - Completed `.env.example` and documented single-VM deployment, bootstrap, backups, upgrade, and rollback in `docs/DEPLOY.md`.
+3. **GitHub Actions CI (`.github/workflows/ci.yml`)**:
+   - Runs `ruff check`, root economics tests, `alembic upgrade head`, `pytest tests/ -v` against PostGIS 16 + Redis 7 services, `pip-audit`, and `docker build`.
+
+### Verification
+- **Docker Build & Non-Root Container Smoke Test**:
+  - `docker build -f backend/Dockerfile -t sunehri-backend:test .`: **exit code 0**.
+  - `docker run --rm sunehri-backend:test python -c "..."`: **`uid: 10001 model: xgb-cuda-v2.0`**.

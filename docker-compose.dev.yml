@@ -1,0 +1,19 @@
+# ── Local Development Compose Override ─────────────────────────────────────────
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+# Exposes PostGIS (:5432), Redis (:6379), and API (:8000) to localhost.
+
+services:
+  db:
+    ports:
+      - "5432:5432"
+
+  redis:
+    ports:
+      - "6379:6379"
+
+  api:
+    ports:
+      - "8000:8000"
+    environment:
+      DEMO_MODE: ${DEMO_MODE:-false}
+      LOG_FORMAT: text
