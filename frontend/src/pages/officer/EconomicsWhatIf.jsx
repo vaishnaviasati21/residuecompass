@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { RotateCcw, Sparkles } from 'lucide-react'
+import { ArrowRight, RotateCcw } from 'lucide-react'
 import { SunehriShell } from '../../components/layout/SunehriShell.jsx'
 import { ConfidenceBadge, DataSourceBadge } from '../../components/ui/Badges.jsx'
 import { EmptyState, ErrorBanner, Skeleton } from '../../components/ui/Feedback.jsx'
@@ -9,16 +9,21 @@ import { api } from '../../lib/api.js'
 import { formatINR } from '../../lib/format.js'
 
 const BOUNDS = [
-  { key: 'fertilizer_value_per_tonne', label: 'Fertilizer Value (₹/t)', min: 0, max: 5000, step: 20 },
-  { key: 'baling_cost_per_tonne', label: 'Baling Cost (₹/t)', min: 0, max: 2000, step: 25 },
-  { key: 'transport_cost_per_tonne_per_km', label: 'Transport Rate (₹/t/km)', min: 0, max: 100, step: 0.5 },
-  { key: 'distance_km', label: 'Distance to Buyer (km)', min: 0, max: 500, step: 1 },
-  { key: 'diesel_price_per_litre', label: 'Diesel Price (₹/L)', min: 50, max: 200, step: 1 },
+  { key: 'fertilizer_value_per_tonne', label: 'Fertilizer Value', unit: '/t', min: 0, max: 5000, step: 20, prefix: '₹' },
+  { key: 'baling_cost_per_tonne', label: 'Baling Cost', unit: '/t', min: 0, max: 2000, step: 25, prefix: '₹' },
+  { key: 'distance_km', label: 'Distance to Buyer', unit: ' km', min: 0, max: 500, step: 1, prefix: '' },
+  { key: 'transport_cost_per_tonne_per_km', label: 'Transport Rate', unit: '/t/km', min: 0, max: 100, step: 0.5, prefix: '₹' },
+  { key: 'diesel_price_per_litre', label: 'Diesel Price', unit: '/L', min: 50, max: 200, step: 1, prefix: '₹' },
+]
+
+const OPTION_META = [
+  { key: 'keep', title: 'Keep (Mulch)', gainLabel: 'Gain', costLabel: 'Cost' },
+  { key: 'sell', title: 'Sell', gainLabel: 'Offered', costLabel: 'Baling+Transport' },
+  { key: 'feed', title: 'Feed (Fodder)', gainLabel: 'Price', costLabel: 'Handling' },
 ]
 
 export default function EconomicsWhatIf() {
   const [selectedId, setSelectedId] = useState('')
-  const [activeTab, setActiveTab] = useState('sell')
   const [overrideSliders, setOverrideSliders] = useState(null)
   const [simResult, setSimResult] = useState(null)
   const debounceRef = useRef(null)
@@ -52,6 +57,12 @@ export default function EconomicsWhatIf() {
     }, 250)
   }
 
+  const runNow = () => {
+    if (villageId && sliders) {
+      simMutation.mutate({ vid: villageId, body: sliders })
+    }
+  }
+
   const current = simResult || decisionQ.data
   const chartData = current
     ? ['keep', 'sell', 'feed'].map((k) => ({
@@ -68,34 +79,42 @@ export default function EconomicsWhatIf() {
   }
 
   return (
-    <SunehriShell title="Economic Decision Support & What-If">
-      <div className="glass-panel p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <label htmlFor="econ-village" className="text-xs font-semibold text-[#8FA699]">
-            Select Village:
+    <SunehriShell>
+      {/* Village selector bar */}
+      <div className="glass-panel px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <label htmlFor="econ-village" className="text-xs font-medium text-[var(--text-muted)]">
+            Selected Village:
           </label>
           <select
             id="econ-village"
             value={villageId}
-            onChange={(e) => setSelectedId(e.target.value)}
-            className="h-9 rounded-xl border border-[#1F3A2D] bg-[#0E1A15] px-3 text-xs text-[#E6F2EA] focus:border-[#22C55E] focus:outline-none"
+            onChange={(e) => {
+              setSelectedId(e.target.value)
+              resetSliders()
+            }}
+            className="h-8 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-xs font-semibold text-white focus:border-[var(--accent-green)] focus:outline-none"
           >
             {villages.map((v) => (
               <option key={v.village_id} value={v.village_id}>
-                {v.village_name} ({v.district} · {v.village_id})
+                {v.village_id} — {v.village_name}, {v.district}
               </option>
             ))}
           </select>
         </div>
 
-        <button
-          type="button"
-          onClick={resetSliders}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#1F3A2D] bg-[#0E1A15] px-3 py-1.5 text-xs font-semibold text-[#C6DCD0] hover:text-white"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          <span>Reset Baseline</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {current && <ConfidenceBadge tag={current.confidence.tag} reasons={current.confidence.reasons} />}
+          {current && <DataSourceBadge source={current.data_source} />}
+          <button
+            type="button"
+            onClick={resetSliders}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-white"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>Reset Baseline</span>
+          </button>
+        </div>
       </div>
 
       {(decisionQ.error || simMutation.error) && (
@@ -107,139 +126,158 @@ export default function EconomicsWhatIf() {
       ) : !current ? (
         <EmptyState title="No economic decision available for this village" />
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Sliders Panel */}
-          <div className="lg:col-span-5 glass-panel p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-[#E6F2EA]">What-If Parameters (Live Engine)</h2>
-              {simMutation.isPending && <span className="text-[11px] text-[#F5B301]">Recalculating...</span>}
+        <>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+            {/* Left 6 cols: Economic Decision Comparison (Decide) */}
+            <div className="lg:col-span-6 glass-panel p-4 flex flex-col justify-between gap-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-baseline gap-1.5">
+                  <h2 className="text-sm font-bold text-[var(--text-primary)]">Economic Decision Comparison</h2>
+                  <span className="text-xs text-[var(--text-muted)]">(Decide)</span>
+                </div>
+                <ArrowRight className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {OPTION_META.map((opt) => {
+                  const row = current.per_tonne_inr[opt.key]
+                  const isBest = current.best_option === opt.key
+                  return (
+                    <div
+                      key={opt.key}
+                      style={isBest ? { background: 'var(--bg-best-card)' } : undefined}
+                      className={`rounded-xl p-3 text-center flex flex-col justify-between gap-2 border ${
+                        isBest
+                          ? 'border-[var(--accent-green)]/70 shadow-[0_0_20px_rgba(34,197,94,0.18)]'
+                          : 'bg-[var(--bg-subcard)] border-[var(--border-subtle)]'
+                      }`}
+                    >
+                      <div className="space-y-1">
+                        {isBest ? (
+                          <span className="inline-block rounded-full bg-[var(--accent-green)] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#07150D]">
+                            BEST OPTION
+                          </span>
+                        ) : (
+                          <div className="text-[10px] text-[var(--text-muted)]">Per-tonne</div>
+                        )}
+                        <div className="text-sm font-bold text-white">{opt.title}</div>
+                      </div>
+
+                      <div className="text-[11px] space-y-0.5 text-[var(--text-secondary)] tabular-nums">
+                        <div>
+                          {opt.gainLabel}: {formatINR(row.gain)}/t
+                        </div>
+                        <div>
+                          {opt.costLabel}: {formatINR(row.cost)}/t
+                        </div>
+                      </div>
+
+                      <div className="pt-1 border-t border-[var(--border-subtle)]/60 text-sm font-extrabold tabular-nums text-[#4ADE80]">
+                        Net {row.net >= 0 ? '+' : ''}
+                        {formatINR(row.net)}/t
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] px-3.5 py-2 text-xs text-center text-[var(--text-secondary)] tabular-nums">
+                Break-Even Price:{' '}
+                <span className="font-bold text-[var(--accent-amber)]">
+                  {formatINR(current.break_even_price_per_tonne_inr)}/t
+                </span>
+                {' | '}Recommended Band:{' '}
+                <span className="font-bold text-[var(--accent-amber)]">
+                  {formatINR(current.price_range_inr.low)} – {formatINR(current.price_range_inr.high)}/t
+                </span>{' '}
+                <span className="text-[var(--text-muted)]">(Assumption)</span>
+              </div>
             </div>
 
-            {sliders &&
-              BOUNDS.map((b) => (
-                <div key={b.key} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <label htmlFor={`slider-${b.key}`} className="text-[#C6DCD0] font-medium">
-                      {b.label}
-                    </label>
-                    <span className="tabular-nums font-bold text-[#F5B301]">{sliders[b.key]}</span>
-                  </div>
-                  <input
-                    id={`slider-${b.key}`}
-                    type="range"
-                    min={b.min}
-                    max={b.max}
-                    step={b.step}
-                    value={sliders[b.key] ?? b.min}
-                    onChange={(e) => handleSliderChange(b.key, Number(e.target.value))}
-                    className="w-full accent-[#22C55E]"
+            {/* Right 6 cols: What-If Economic Simulator */}
+            <div className="lg:col-span-6 glass-panel p-4 flex flex-col justify-between gap-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-baseline gap-1.5">
+                  <h2 className="text-sm font-bold text-[var(--text-primary)]">What-If Economic Simulator</h2>
+                  <span className="text-xs text-[var(--text-muted)]">(POST /decisions/simulate)</span>
+                </div>
+                <ArrowRight className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
+              </div>
+
+              {sliders && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3">
+                  {BOUNDS.map((b) => (
+                    <div key={b.key} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <label htmlFor={`slider-${b.key}`} className="text-[var(--text-secondary)]">
+                          {b.label}:{' '}
+                          <span className="font-bold tabular-nums text-white">
+                            {b.prefix}
+                            {sliders[b.key]}
+                            {b.unit}
+                          </span>
+                        </label>
+                      </div>
+                      <input
+                        id={`slider-${b.key}`}
+                        type="range"
+                        min={b.min}
+                        max={b.max}
+                        step={b.step}
+                        value={sliders[b.key] ?? b.min}
+                        onChange={(e) => handleSliderChange(b.key, Number(e.target.value))}
+                        className="w-full accent-[#22C55E]"
+                      />
+                      <div className="flex justify-between text-[10px] text-[#637D6F] tabular-nums">
+                        <span>{b.min}</span>
+                        <span>{b.max}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={runNow}
+                  disabled={simMutation.isPending}
+                  className="rounded-lg bg-[#22C55E] hover:bg-[#16A34A] px-4 py-2 text-xs font-extrabold text-[#07150D] transition-colors disabled:opacity-60"
+                >
+                  {simMutation.isPending ? 'Recalculating...' : 'Recalculate Decision'}
+                </button>
+
+                <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subcard)] px-3 py-2 text-xs tabular-nums">
+                  Simulated Best:{' '}
+                  <span className="font-extrabold uppercase text-[#4ADE80]">
+                    {current.best_option} ({current.per_tonne_inr[current.best_option]?.net >= 0 ? '+' : ''}
+                    {formatINR(current.per_tonne_inr[current.best_option]?.net)}/t net)
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Per-tonne comparison chart */}
+          <div className="glass-panel p-4 space-y-2">
+            <h3 className="text-sm font-bold text-[var(--text-primary)]">Per-Tonne Economics Comparison (INR/t)</h3>
+            <div className="h-48">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1E372B" vertical={false} />
+                  <XAxis dataKey="option" tick={{ fill: '#8FA699', fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fill: '#8FA699', fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#101C17', borderColor: '#1E372B', borderRadius: 10, fontSize: 12 }}
                   />
-                  <div className="flex justify-between text-[10px] text-[#637D6F]">
-                    <span>{b.min}</span>
-                    <span>{b.max}</span>
-                  </div>
-                </div>
-              ))}
-          </div>
-
-          {/* Right: Decision Summary + Keep/Sell/Feed Tabs + Chart */}
-          <div className="lg:col-span-7 space-y-4">
-            <div className="glass-panel p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-[#F5B301]" />
-                  <span className="text-sm font-bold text-[#E6F2EA]">
-                    Recommended Action:{' '}
-                    <span className="uppercase text-[#22C55E]">{current.best_option}</span>
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <ConfidenceBadge tag={current.confidence.tag} reasons={current.confidence.reasons} />
-                  <DataSourceBadge source={current.data_source} />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="rounded-xl bg-[#0E1A15] border border-[#1F3A2D] p-3">
-                  <div className="text-[11px] text-[#8FA699]">Break-Even Price</div>
-                  <div className="text-xl font-extrabold tabular-nums text-[#F5B301] mt-0.5">
-                    {formatINR(current.break_even_price_per_tonne_inr)}/t
-                  </div>
-                </div>
-                <div className="rounded-xl bg-[#0E1A15] border border-[#1F3A2D] p-3">
-                  <div className="text-[11px] text-[#8FA699]">Recommended Offer Range</div>
-                  <div className="text-base font-bold tabular-nums text-[#E6F2EA] mt-1">
-                    {formatINR(current.price_range_inr.low)} – {formatINR(current.price_range_inr.high)}
-                  </div>
-                </div>
-                <div className="rounded-xl bg-[#0E1A15] border border-[#1F3A2D] p-3">
-                  <div className="text-[11px] text-[#8FA699]">Selected Option Net</div>
-                  <div className="text-xl font-extrabold tabular-nums text-[#22C55E] mt-0.5">
-                    {formatINR(current.per_tonne_inr[current.best_option]?.net)}/t
-                  </div>
-                </div>
-              </div>
-
-              {/* Keep / Sell / Feed Tabs */}
-              <div role="tablist" className="grid grid-cols-3 gap-2 rounded-xl bg-[#0B1411] p-1 border border-[#1F3A2D]">
-                {['keep', 'sell', 'feed'].map((opt) => (
-                  <button
-                    key={opt}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === opt}
-                    onClick={() => setActiveTab(opt)}
-                    className={`rounded-lg py-2 text-xs font-bold uppercase transition-colors ${
-                      activeTab === opt ? 'bg-[#1F7A4A] text-white' : 'text-[#8FA699] hover:text-white'
-                    }`}
-                  >
-                    {opt} ({formatINR(current.per_tonne_inr[opt].net)}/t)
-                  </button>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-3 gap-2 text-xs rounded-xl bg-[#0E1A15] border border-[#1F3A2D] p-3">
-                <div>
-                  <span className="text-[#8FA699]">Gross Gain: </span>
-                  <span className="font-bold tabular-nums text-[#E6F2EA]">
-                    {formatINR(current.per_tonne_inr[activeTab].gain)}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[#8FA699]">Cost: </span>
-                  <span className="font-bold tabular-nums text-[#FF8A1F]">
-                    {formatINR(current.per_tonne_inr[activeTab].cost)}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[#8FA699]">Net Return: </span>
-                  <span className="font-bold tabular-nums text-[#22C55E]">
-                    {formatINR(current.per_tonne_inr[activeTab].net)}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="glass-panel p-4 space-y-2">
-              <h3 className="text-sm font-bold text-[#E6F2EA]">Per-Tonne Economics Comparison (INR/t)</h3>
-              <div className="h-52">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#1F3A2D" />
-                    <XAxis dataKey="option" tick={{ fill: '#8FA699', fontSize: 11 }} />
-                    <YAxis tick={{ fill: '#8FA699', fontSize: 11 }} />
-                    <Tooltip
-                      contentStyle={{ backgroundColor: '#101C17', borderColor: '#1F3A2D', borderRadius: 10, fontSize: 12 }}
-                    />
-                    <Bar dataKey="gain" name="Gain (₹/t)" fill="#38BDF8" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="cost" name="Cost (₹/t)" fill="#FF8A1F" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="net" name="Net (₹/t)" fill="#22C55E" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+                  <Bar dataKey="gain" name="Gain (₹/t)" fill="#38BDF8" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="cost" name="Cost (₹/t)" fill="#FF8A1F" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="net" name="Net (₹/t)" fill="#22C55E" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
           </div>
-        </div>
+        </>
       )}
     </SunehriShell>
   )

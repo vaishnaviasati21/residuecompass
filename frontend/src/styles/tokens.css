@@ -1,0 +1,62 @@
+:root {
+  /* Login glass card & light surface tokens (00-login) */
+  --login-card-bg: rgba(241, 244, 236, 0.84);
+  --login-card-border: rgba(255, 255, 255, 0.65);
+  --login-card-shadow: 0 24px 60px rgba(10, 22, 14, 0.28);
+  --login-card-radius: 20px;
+  --login-card-blur: 18px;
+  --login-title-color: #1D4D2B;
+  --login-text-primary: #16231C;
+  --login-text-secondary: #2D3D32;
+  --login-text-muted: #4A594F;
+  --login-tab-track: rgba(216, 221, 211, 0.85);
+  --login-input-bg: #FFFFFF;
+  --login-input-border: #D5DDD2;
+  --login-input-placeholder: #8B968E;
+  --login-btn-primary: #216E39;
+  --login-btn-primary-hover: #1A5A2E;
+
+  /* Dark dashboard layout & surfaces (01-07 references at 1440px) */
+  --bg-canvas: #08110D;
+  --bg-sidebar: #0A1510;
+  --bg-topbar: #0C1913;
+  --bg-panel: rgba(14, 27, 21, 0.88);
+  --bg-panel-top: rgba(19, 36, 28, 0.92);
+  --bg-panel-elevated: #13241C;
+  --bg-subcard: #0C1712;
+  --bg-active-nav: linear-gradient(90deg, #1E6B43 0%, #133B26 100%);
+  --bg-best-card: linear-gradient(180deg, rgba(24, 62, 40, 0.92) 0%, rgba(16, 40, 26, 0.95) 100%);
+
+  /* Borders & Elevation */
+  --border-subtle: #1C3629;
+  --border-pill: #244234;
+  --border-active: rgba(34, 197, 94, 0.45);
+  --glow-active: 0 0 20px rgba(34, 197, 94, 0.22);
+  --panel-shadow: 0 12px 32px rgba(4, 10, 7, 0.42);
+
+  /* Layout Dimensions */
+  --sidebar-width: 220px;
+  --topbar-height: 88px;
+  --content-padding: 20px;
+  --panel-radius: 16px;
+  --panel-blur: 14px;
+  --pill-radius: 9999px;
+  --pill-height: 38px;
+  --kpi-icon-size: 56px;
+
+  /* Typography */
+  --font-sans: 'Inter', 'Noto Sans Devanagari', 'Noto Sans Gurmukhi', system-ui, -apple-system, sans-serif;
+  --text-primary: #EAF4EE;
+  --text-secondary: #C6DCD0;
+  --text-muted: #88A294;
+
+  /* Semantic & Provenance Accents */
+  --accent-green: #22C55E;
+  --accent-green-bright: #4ADE80;
+  --accent-green-deep: #1E6B43;
+  --accent-amber: #F5B301;
+  --accent-red: #EF4444;
+  --accent-orange: #FF8A1F;
+  --accent-blue: #38BDF8;
+  --accent-purple: #A78BFA;
+}

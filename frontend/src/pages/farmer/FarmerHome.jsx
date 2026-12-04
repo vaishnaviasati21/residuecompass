@@ -1,47 +1,34 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, MessageSquare, Sprout, Truck, XCircle } from 'lucide-react'
+import { CalendarCheck, CheckCircle2, Factory, HandCoins, Sprout, Truck } from 'lucide-react'
 import { SunehriShell } from '../../components/layout/SunehriShell.jsx'
 import { ConfidenceBadge, DataSourceBadge, StatusChip } from '../../components/ui/Badges.jsx'
 import { EmptyState, ErrorBanner, Skeleton } from '../../components/ui/Feedback.jsx'
+import { Card, StageTracker } from '../../components/ui/Primitives.jsx'
+import { setLanguage } from '../../i18n/index.js'
 import { api } from '../../lib/api.js'
 import { useAuth } from '../../lib/auth.jsx'
-import { formatDate, formatINR, formatTonnes } from '../../lib/format.js'
-import { setLanguage } from '../../i18n/index.js'
+import { formatDate, formatINR, formatNumber, formatTonnes } from '../../lib/format.js'
 
-const STAGES = ['assigned', 'baled', 'in_transit', 'delivered']
-
-const PLAIN_ADVICE = {
-  en: {
-    keep: 'Keep straw on-farm (mulching/incorporation) — soil nutrient value outweighs current buyer offers.',
-    sell: 'Sell straw to a verified buyer — net revenue exceeds on-farm retention and fodder.',
-    feed: 'Use straw as dairy fodder — local cattle feed value gives the highest net return.',
-  },
-  hi: {
-    keep: 'पराली खेत में रखें (मल्चिंग) — मिट्टी के पोषक तत्वों का मूल्य वर्तमान खरीद प्रस्ताव से अधिक है।',
-    sell: 'खरीदार को पराली बेचें — शुद्ध आय खेत में रखने या चारे से अधिक है।',
-    feed: 'पशु चारे के रूप में उपयोग करें — स्थानीय डेयरी चारा मूल्य सबसे अधिक लाभ देता है।',
-  },
-  pa: {
-    keep: 'ਪਰਾਲੀ ਖੇਤ ਵਿੱਚ ਰੱਖੋ (ਮਲਚਿੰਗ) — ਮਿੱਟੀ ਦੇ ਪੋਸ਼ਕ ਤੱਤਾਂ ਦਾ ਮੁੱਲ ਮੌਜੂਦਾ ਖਰੀਦਦਾਰ ਦੀ ਕੀਮਤ ਤੋਂ ਵੱਧ ਹੈ।',
-    sell: 'ਖਰੀਦਦਾਰ ਨੂੰ ਪਰਾਲੀ ਵੇਚੋ — ਸ਼ੁੱਧ ਆਮਦਨ ਖੇਤ ਵਿੱਚ ਰੱਖਣ ਜਾਂ ਚਾਰੇ ਨਾਲੋਂ ਵੱਧ ਹੈ।',
-    feed: 'ਪਸ਼ੂ ਚਾਰੇ ਵਜੋਂ ਵਰਤੋਂ ਕਰੋ — ਸਥਾਨਕ ਡੇਅਰੀ ਚਾਰੇ ਦਾ ਮੁੱਲ ਸਭ ਤੋਂ ਵੱਧ ਲਾਭ ਦਿੰਦਾ ਹੈ।',
-  },
+const ACTION_PA = {
+  sell: 'ਵੇਚੋ • SELL',
+  keep: 'ਰੱਖੋ • KEEP',
+  feed: 'ਚਾਰਾ • FEED',
 }
 
 export default function FarmerHome() {
   const { user } = useAuth()
   const qc = useQueryClient()
-  const villageId = user?.village_id
-  const [previewLang, setPreviewLang] = useState('pa')
-  const [actionErr, setActionErr] = useState(null)
+  const [err, setErr] = useState(null)
 
+  // Punjabi default on Farmer My Field if user hasn't explicitly picked another language
   useEffect(() => {
     if (!localStorage.getItem('sunehri_lang')) {
       setLanguage('pa')
     }
   }, [])
 
+  const villageId = user?.village_id
   const fcQ = useQuery({
     queryKey: ['farmer-forecast', villageId],
     queryFn: () => api.forecast(villageId),
@@ -52,216 +39,221 @@ export default function FarmerHome() {
     queryFn: () => api.decision(villageId),
     enabled: Boolean(villageId),
   })
-  const matchQ = useQuery({
+  const matchesQ = useQuery({
     queryKey: ['farmer-matches', villageId],
     queryFn: () => api.matches({ village_id: villageId, limit: 20 }),
     enabled: Boolean(villageId),
   })
   const notifQ = useQuery({
-    queryKey: ['farmer-notifs'],
-    queryFn: () => api.notifications({ limit: 10 }),
+    queryKey: ['farmer-notifications', villageId],
+    queryFn: () => api.notifications({ limit: 20 }),
+    enabled: Boolean(villageId),
   })
 
   const confirmMut = useMutation({
-    mutationFn: (id) => api.confirmMatch(id),
+    mutationFn: (matchId) => api.confirmMatch(matchId),
     onSuccess: () => {
-      setActionErr(null)
+      setErr(null)
       qc.invalidateQueries({ queryKey: ['farmer-matches'] })
+      qc.invalidateQueries({ queryKey: ['farmer-notifications'] })
     },
-    onError: (e) => setActionErr(e),
-  })
-  const cancelMut = useMutation({
-    mutationFn: (id) => api.cancelMatch(id),
-    onSuccess: () => {
-      setActionErr(null)
-      qc.invalidateQueries({ queryKey: ['farmer-matches'] })
-    },
-    onError: (e) => setActionErr(e),
+    onError: (e) => setErr(e),
   })
 
   const fc = fcQ.data
   const dec = decQ.data
-  const activeMatch = (matchQ.data || []).find((m) => m.status !== 'CANCELLED') || (matchQ.data || [])[0]
-
-  const smsPreview = activeMatch
-    ? {
-        en: `Sunehri: Good news! ${activeMatch.buyer.name} will collect your paddy straw on ${activeMatch.pickup_date}. You will receive ₹${activeMatch.price_per_tonne_inr}/tonne.`,
-        hi: `सुनेहरी: शुभ समाचार! ${activeMatch.buyer.name} ${activeMatch.pickup_date} को आपकी पराली उठाएगा। आपको ₹${activeMatch.price_per_tonne_inr}/टन मिलेगा।`,
-        pa: `ਸੁਨੇਹਰੀ: ਖੁਸ਼ਖਬਰੀ! ${activeMatch.buyer.name} ${activeMatch.pickup_date} ਨੂੰ ਤੁਹਾਡੀ ਪਰਾਲੀ ਚੁੱਕੇਗਾ। ਤੁਹਾਨੂੰ ₹${activeMatch.price_per_tonne_inr}/ਟਨ ਮਿਲੇਗਾ।`,
-      }[previewLang]
-    : null
+  const matches = matchesQ.data || []
+  const activeMatch = matches.find((m) => m.status !== 'CANCELLED') || matches[0] || null
+  const matchNotifs = (notifQ.data?.items || []).filter(
+    (n) => !activeMatch || n.match_id === activeMatch.match_id || n.village_id === villageId
+  )
+  const paMsg = matchNotifs.find((n) => n.language === 'pa')?.body
+  const enMsg = matchNotifs.find((n) => n.language === 'en')?.body
 
   return (
-    <SunehriShell title={fc ? `${fc.village_name} (${fc.district})` : 'My Village'}>
-      {(fcQ.error || decQ.error || actionErr) && (
-        <ErrorBanner error={actionErr || fcQ.error || decQ.error} />
-      )}
+    <SunehriShell>
+      {err && <ErrorBanner error={err} />}
 
       {!villageId ? (
-        <EmptyState title="No village assigned to your account" />
+        <EmptyState title="No village linked to your farmer account" />
       ) : (
-        <div className="max-w-2xl mx-auto space-y-4">
-          {/* Harvest & Straw Card */}
-          <div className="glass-panel p-5 space-y-3">
-            {fcQ.isLoading ? (
-              <Skeleton className="h-28" />
-            ) : fc ? (
-              <>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-sm font-bold text-[#E6F2EA]">
-                    <Sprout className="h-5 w-5 text-[#22C55E]" />
-                    <span>Harvest &amp; Straw Estimate</span>
+        <>
+          {/* Row 1: 3 Bilingual Top Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <Card title="Harvest Status • ਵਾਢੀ ਸਥਿਤੀ">
+              {fcQ.isLoading ? (
+                <Skeleton className="h-20" />
+              ) : fc ? (
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <StatusChip status={fc.harvest.status} />
+                    <span className="text-xl font-extrabold text-white">{formatDate(fc.harvest.expected_date)}</span>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <ConfidenceBadge tag={fc.confidence.tag} reasons={fc.confidence.reasons} />
+                  <div className="text-xs text-[var(--text-secondary)]">
+                    Expected: {formatDate(fc.harvest.expected_date)} (Window: {formatDate(fc.harvest.earliest_date)} –{' '}
+                    {formatDate(fc.harvest.latest_date)})
+                  </div>
+                  <ConfidenceBadge tag={fc.confidence.tag} reasons={fc.confidence.reasons} prefix="CONFIDENCE: " />
+                </div>
+              ) : (
+                <EmptyState title="No forecast available" />
+              )}
+            </Card>
+
+            <Card title="Straw Estimate • ਅੰਦਾਜ਼ਨ ਪਰਾਲੀ">
+              {fcQ.isLoading ? (
+                <Skeleton className="h-20" />
+              ) : fc ? (
+                <div className="flex items-center gap-3.5">
+                  <div className="h-14 w-14 rounded-full bg-[#3A2510] border border-[#F5B301]/35 flex items-center justify-center text-[var(--accent-amber)] shrink-0">
+                    <Sprout className="h-6 w-6" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-2xl font-extrabold tabular-nums text-white">
+                      {formatTonnes(fc.straw.expected_tonnes)} (Est.)
+                    </div>
+                    <div className="text-xs text-[var(--text-secondary)] tabular-nums">
+                      Range: {formatNumber(fc.straw.low_tonnes, 0)} – {formatNumber(fc.straw.high_tonnes, 0)} t
+                    </div>
                     <DataSourceBadge source={fc.data_source} />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl bg-[#0E1A15] border border-[#1F3A2D] p-3.5">
-                    <div className="text-xs text-[#8FA699]">Expected Harvest</div>
-                    <div className="text-xl font-extrabold text-[#F5B301] mt-1">
-                      {formatDate(fc.harvest.expected_date)}
-                    </div>
+              ) : (
+                <EmptyState title="No straw estimate available" />
+              )}
+            </Card>
+
+            <Card title="Recommended Action • ਸਿਫ਼ਾਰਸ਼">
+              {decQ.isLoading ? (
+                <Skeleton className="h-20" />
+              ) : dec ? (
+                <div className="flex items-center gap-3.5">
+                  <div className="h-14 w-14 rounded-full bg-[#163D27] border border-[#22C55E]/35 flex items-center justify-center text-[var(--accent-green)] shrink-0">
+                    <HandCoins className="h-6 w-6" aria-hidden="true" />
                   </div>
-                  <div className="rounded-xl bg-[#0E1A15] border border-[#1F3A2D] p-3.5">
-                    <div className="text-xs text-[#8FA699]">Expected Straw</div>
-                    <div className="text-xl font-extrabold text-[#22C55E] mt-1 tabular-nums">
-                      {formatTonnes(fc.straw.expected_tonnes)}
+                  <div className="space-y-1">
+                    <span className="inline-block rounded-full bg-[#163D27] border border-[#22C55E]/40 px-3 py-0.5 text-sm font-extrabold text-[#4ADE80]">
+                      {ACTION_PA[dec.best_option] || String(dec.best_option).toUpperCase()}
+                    </span>
+                    <div className="text-xs text-[var(--text-secondary)] tabular-nums">
+                      Net profit: <strong className="text-[#4ADE80]">+{formatINR(dec.per_tonne_inr[dec.best_option]?.net)}/t</strong> vs Keep:{' '}
+                      <strong className="text-[#4ADE80]">+{formatINR(dec.per_tonne_inr.keep?.net)}/t</strong>
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                      (Break-even: {formatINR(dec.break_even_price_per_tonne_inr)}/t)
                     </div>
                   </div>
                 </div>
-              </>
-            ) : (
-              <EmptyState title="No forecast yet for your village" />
-            )}
+              ) : (
+                <EmptyState title="No decision available" />
+              )}
+            </Card>
           </div>
 
-          {/* Recommended Action Card */}
-          {dec && (
-            <div className="glass-panel p-5 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs uppercase tracking-wider text-[#8FA699] font-semibold">
-                  Recommended Action
-                </span>
-                <DataSourceBadge source={dec.data_source} />
-              </div>
-              <div className="text-2xl font-extrabold uppercase text-[#22C55E]">{dec.best_option}</div>
-              <p className="text-sm text-[#DCECE2]">{PLAIN_ADVICE[previewLang][dec.best_option]}</p>
-              <div className="text-xs text-[#F5B301] font-semibold">
-                Break-even selling price: {formatINR(dec.break_even_price_per_tonne_inr)}/t
-              </div>
-            </div>
-          )}
-
-          {/* Pickup Offer & Big Touch Confirm */}
-          <div className="glass-panel p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-[#E6F2EA] flex items-center gap-2">
-                <Truck className="h-5 w-5 text-[#F5B301]" />
-                <span>Pickup Offer</span>
-              </h2>
-              {activeMatch && <StatusChip status={activeMatch.status} />}
-            </div>
-
-            {matchQ.isLoading ? (
-              <Skeleton className="h-32" />
-            ) : !activeMatch ? (
-              <EmptyState title="No pickup offer assigned yet" />
-            ) : (
-              <>
-                <div className="grid grid-cols-2 gap-3 text-sm">
-                  <div>
-                    <div className="text-xs text-[#8FA699]">Buyer</div>
-                    <div className="font-bold text-[#E6F2EA]">{activeMatch.buyer.name}</div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-[#8FA699]">Offer Price</div>
-                    <div className="font-bold text-[#F5B301] tabular-nums">
-                      {formatINR(activeMatch.price_per_tonne_inr)}/t
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-[#8FA699]">Pickup Date</div>
-                    <div className="font-bold text-[#E6F2EA]">{formatDate(activeMatch.pickup_date)}</div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-[#8FA699]">Volume</div>
-                    <div className="font-bold text-[#22C55E] tabular-nums">{formatTonnes(activeMatch.tonnes)}</div>
-                  </div>
-                </div>
-
-                {/* Stage Tracker */}
-                <div className="grid grid-cols-4 gap-1.5 pt-1">
-                  {STAGES.map((st, idx) => {
-                    const activeIdx = STAGES.indexOf(activeMatch.fulfilment_stage || 'assigned')
-                    const done = idx <= activeIdx
-                    return (
-                      <div
-                        key={st}
-                        className={`rounded-lg py-1.5 text-center text-[10px] font-bold uppercase border ${
-                          done
-                            ? 'bg-[#1F7A4A]/30 border-[#22C55E] text-[#22C55E]'
-                            : 'bg-[#0E1A15] border-[#1F3A2D] text-[#637D6F]'
-                        }`}
-                      >
-                        {st.replace('_', ' ')}
+          {/* Row 2: Active Pickup Offer + Fulfilment & SMS Preview */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+            <Card
+              className="lg:col-span-7 justify-between"
+              title="Active Pickup Offer • ਪਿਕਅੱਪ ਪੇਸ਼ਕਸ਼"
+              hint={activeMatch?.match_id}
+              right={<DataSourceBadge source="optimizer" />}
+            >
+              {matchesQ.isLoading ? (
+                <Skeleton className="h-56" />
+              ) : !activeMatch ? (
+                <EmptyState title="No pickup offer assigned yet" />
+              ) : (
+                <div className="space-y-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] p-4 text-center space-y-1.5">
+                      <Factory className="h-6 w-6 text-[var(--text-secondary)] mx-auto" aria-hidden="true" />
+                      <div className="text-xs font-bold text-white">
+                        Buyer: {activeMatch.buyer_name || activeMatch.buyer_id}
                       </div>
-                    )
-                  })}
-                </div>
+                      <div className="text-[11px] text-[var(--text-muted)]">
+                        ({activeMatch.buyer_type || 'Plant'} • {activeMatch.distance_km} km)
+                      </div>
+                    </div>
 
-                {activeMatch.status === 'PROPOSED' && (
-                  <div className="grid grid-cols-2 gap-3 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => confirmMut.mutate(activeMatch.match_id)}
-                      className="h-12 rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-[#0B1411] font-extrabold text-sm flex items-center justify-center gap-2"
-                    >
-                      <CheckCircle2 className="h-5 w-5" />
-                      <span>Confirm Pickup</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => cancelMut.mutate(activeMatch.match_id)}
-                      className="h-12 rounded-xl border border-red-500/40 bg-red-500/10 text-red-300 font-bold text-sm flex items-center justify-center gap-2"
-                    >
-                      <XCircle className="h-5 w-5" />
-                      <span>Decline</span>
-                    </button>
+                    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] p-4 text-center space-y-1.5">
+                      <CalendarCheck className="h-6 w-6 text-[var(--text-secondary)] mx-auto" aria-hidden="true" />
+                      <div className="text-xs font-bold text-white">Pickup Date:</div>
+                      <div className="text-xs text-[var(--text-secondary)]">{formatDate(activeMatch.pickup_date)}</div>
+                    </div>
+
+                    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] p-4 text-center space-y-1.5">
+                      <Truck className="h-6 w-6 text-[var(--text-secondary)] mx-auto" aria-hidden="true" />
+                      <div className="text-xs font-bold text-white">Machinery:</div>
+                      <div className="text-[11px] text-[var(--text-secondary)]">
+                        Baler {activeMatch.baler_id || '—'} • Truck {activeMatch.truck_id || '—'}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] p-4 text-center space-y-1.5">
+                      <HandCoins className="h-6 w-6 text-[var(--text-secondary)] mx-auto" aria-hidden="true" />
+                      <div className="text-xs text-white">
+                        Offered Price: <strong className="text-[var(--accent-amber)]">{formatINR(activeMatch.offered_price_per_tonne_inr)}/t</strong>
+                      </div>
+                      <div className="text-xs text-white">
+                        Net Earnings: <strong className="text-[var(--accent-amber)]">{formatINR(activeMatch.net_to_farmers_inr)} (Est.)</strong>
+                      </div>
+                    </div>
                   </div>
-                )}
-              </>
-            )}
-          </div>
 
-          {/* SMS / WhatsApp Preview */}
-          <div className="glass-panel p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-[#E6F2EA] flex items-center gap-2">
-                <MessageSquare className="h-4 w-4 text-[#22C55E]" />
-                <span>SMS / WhatsApp Message Preview</span>
-              </h2>
-              <div className="flex gap-1">
-                {['pa', 'hi', 'en'].map((l) => (
                   <button
-                    key={l}
                     type="button"
-                    onClick={() => setPreviewLang(l)}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-bold uppercase ${
-                      previewLang === l ? 'bg-[#1F7A4A] text-white' : 'bg-[#0E1A15] text-[#8FA699]'
+                    disabled={activeMatch.status !== 'PROPOSED' || confirmMut.isPending}
+                    onClick={() => confirmMut.mutate(activeMatch.match_id)}
+                    className={`w-full rounded-xl py-3.5 px-4 text-sm font-extrabold flex items-center justify-center gap-2 transition-colors ${
+                      activeMatch.status === 'PROPOSED'
+                        ? 'bg-[var(--accent-green)] hover:bg-[#16A34A] text-[#07150D]'
+                        : 'bg-[#163D27] border border-[#22C55E]/40 text-[#4ADE80] cursor-not-allowed'
                     }`}
                   >
-                    {l}
+                    <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+                    <span>
+                      {activeMatch.status === 'PROPOSED'
+                        ? confirmMut.isPending
+                          ? 'Confirming...'
+                          : 'ਪਿਕਅੱਪ ਪੱਕਾ ਕਰੋ • Confirm Pickup'
+                        : `Confirmed (${activeMatch.status})`}
+                    </span>
                   </button>
-                ))}
-              </div>
-            </div>
-            <div className="rounded-xl bg-[#0E1A15] border border-[#1F3A2D] p-3.5 text-sm text-[#DCECE2]">
-              {smsPreview || (notifQ.data?.items?.[0]?.body ?? 'No SMS messages yet.')}
+                </div>
+              )}
+            </Card>
+
+            <div className="lg:col-span-5 space-y-3.5">
+              <Card title="Fulfilment Status Tracker">
+                {activeMatch ? (
+                  <StageTracker currentStage={activeMatch.fulfilment_stage} compact />
+                ) : (
+                  <EmptyState title="No active fulfilment stage" />
+                )}
+              </Card>
+
+              <Card title="SMS / WhatsApp Message Preview • ਸੰਦੇਸ਼ ਪ੍ਰੀਵਿਊ">
+                <div className="space-y-2.5 text-xs">
+                  <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] p-3 leading-relaxed text-[var(--text-primary)]">
+                    {paMsg ||
+                      (activeMatch
+                        ? `ਸੁਨੇਹਰੀ: ਖੁਸ਼ਖਬਰੀ! ${activeMatch.buyer_name || activeMatch.buyer_id} ${formatDate(activeMatch.pickup_date)} ਨੂੰ ਤੁਹਾਡੀ ਪਰਾਲੀ ਇਕੱਠੀ ਕਰੇਗਾ। ਤੁਹਾਨੂੰ ${formatINR(activeMatch.offered_price_per_tonne_inr)} ਪ੍ਰਤੀ ਟਨ ਮਿਲਣਗੇ।`
+                        : 'ਕੋਈ ਸਰਗਰਮ ਸੁਨੇਹਾ ਨਹੀਂ ਹੈ।')}
+                  </div>
+                  <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] p-3 leading-relaxed text-[var(--text-secondary)]">
+                    {enMsg ||
+                      (activeMatch
+                        ? `SUNEHRI: Good news! ${activeMatch.buyer_name || activeMatch.buyer_id} will collect your straw on ${formatDate(activeMatch.pickup_date)}. You will get ${formatINR(activeMatch.offered_price_per_tonne_inr)} per tonne.`
+                        : 'No active dispatch notification yet.')}
+                  </div>
+                  <p className="text-[10px] text-[var(--text-muted)] text-center">
+                    Estimated tonnes diverted from burning (not verified air-quality claim)
+                  </p>
+                </div>
+              </Card>
             </div>
           </div>
-        </div>
+        </>
       )}
     </SunehriShell>
   )

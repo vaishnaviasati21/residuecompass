@@ -1,19 +1,21 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { BarChart, Bar, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, RadialBarChart, RadialBar } from 'recharts'
-import { ArrowRight, Flame, MapPin, Sprout, Truck } from 'lucide-react'
+import { BarChart, Bar, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { ArrowRight, CheckCircle2, Flame, Handshake, Layers, Scale, ShieldCheck, Sprout } from 'lucide-react'
 import heroBg from '../../assets/hero.png'
 import { SunehriShell } from '../../components/layout/SunehriShell.jsx'
 import { SatelliteMap } from '../../components/map/SatelliteMap.jsx'
-import { DataSourceBadge } from '../../components/ui/Badges.jsx'
+import { ConfidenceBadge, DataSourceBadge, StatusChip } from '../../components/ui/Badges.jsx'
 import { ErrorBanner, Skeleton } from '../../components/ui/Feedback.jsx'
+import { Card, KpiCard, RadialGauge } from '../../components/ui/Primitives.jsx'
 import { api } from '../../lib/api.js'
-import { formatNumber, formatTonnes } from '../../lib/format.js'
+import { formatINR, formatNumber, formatTonnes } from '../../lib/format.js'
 
 export default function CommandCenter() {
   const [district, setDistrict] = useState('')
   const [search, setSearch] = useState('')
+  const [selectedFeature, setSelectedFeature] = useState(null)
 
   const summaryQ = useQuery({ queryKey: ['dashboard-summary'], queryFn: api.dashboardSummary })
   const timelineQ = useQuery({ queryKey: ['harvest-timeline'], queryFn: api.harvestTimeline })
@@ -23,7 +25,6 @@ export default function CommandCenter() {
   })
   const burnSumQ = useQuery({ queryKey: ['burn-summary'], queryFn: () => api.burnSummary() })
   const matchSumQ = useQuery({ queryKey: ['matches-summary'], queryFn: api.matchesSummary })
-  const capQ = useQuery({ queryKey: ['buyers-capacity'], queryFn: api.buyersCapacity })
 
   const summary = summaryQ.data
   const burnSum = burnSumQ.data
@@ -41,237 +42,299 @@ export default function CommandCenter() {
         }
       : geoQ.data
 
+  const activeVillage = selectedFeature || filteredGeo?.features?.[0]?.properties || null
+  const activeId = activeVillage?.village_id || null
+
+  const decisionQ = useQuery({
+    queryKey: ['dashboard-decision', activeId],
+    queryFn: () => api.decision(activeId),
+    enabled: Boolean(activeId),
+  })
+
+  const tableRows = (filteredGeo?.features || []).slice(0, 4).map((f) => f.properties)
   const burnFreePct = summary ? Math.round(summary.burn_free_share * 1000) / 10 : 0
-  const radialData = [{ name: 'Burn-Free', value: burnFreePct, fill: '#22C55E' }]
+  const divertedPct =
+    summary && summary.tonnes_expected > 0
+      ? Math.min(100, Math.round((summary.tonnes_matched / summary.tonnes_expected) * 1000) / 10)
+      : 0
+
+  const dec = decisionQ.data
 
   return (
     <SunehriShell
-      title="Command Center"
       searchValue={search}
       onSearchChange={setSearch}
       districtFilter={district}
       onDistrictChange={setDistrict}
+      provenanceLabel="Provenance: Model / Satellite"
     >
       {summaryQ.error && <ErrorBanner error={summaryQ.error} onRetry={summaryQ.refetch} />}
 
-      {/* 4 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="glass-panel p-4 flex items-center gap-4">
-          <div className="h-11 w-11 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-[#22C55E]">
-            <MapPin className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <div className="text-2xl font-extrabold tabular-nums text-[#E6F2EA]">
-              {summary ? formatNumber(summary.villages_monitored) : <Skeleton className="h-7 w-16" />}
-            </div>
-            <div className="text-xs text-[#8FA699]">Villages Monitored · Pilot</div>
-          </div>
-        </div>
+      {/* Row 1: 4 KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <KpiCard
+          icon={Sprout}
+          tone="green"
+          value={summary ? formatTonnes(summary.tonnes_expected) : <Skeleton className="h-7 w-20" />}
+          label="Expected Straw (Est.)"
+          badge={
+            <span className="inline-block rounded-full bg-[#163D27] border border-[#22C55E]/30 px-2 py-0.5 text-[10px] font-semibold text-[#4ADE80]">
+              {summary ? `${formatNumber(summary.villages_monitored)} Villages` : 'Pilot'}
+            </span>
+          }
+        />
 
-        <div className="glass-panel p-4 flex items-center gap-4">
-          <div className="h-11 w-11 rounded-xl bg-red-500/15 border border-red-500/30 flex items-center justify-center text-[#EF4444]">
-            <Flame className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <div className="text-2xl font-extrabold tabular-nums text-[#E6F2EA]">
-              {summary ? formatNumber(summary.high_risk_count) : <Skeleton className="h-7 w-16" />}
-            </div>
-            <div className="text-xs text-[#8FA699]">
-              High-Risk Villages ({burnSum ? formatNumber(burnSum.total_events) : '—'} events)
-            </div>
-          </div>
-        </div>
+        <KpiCard
+          icon={Flame}
+          tone="orange"
+          value={summary ? formatNumber(summary.high_risk_count) : <Skeleton className="h-7 w-16" />}
+          label="Active Fire Villages"
+          badge={
+            <span className="inline-block rounded-full bg-[#3A2510] border border-[#FF8A1F]/35 px-2 py-0.5 text-[10px] font-semibold text-[#FBBF24]">
+              FIRMS + dNBR ({burnSum ? formatNumber(burnSum.total_events) : '—'})
+            </span>
+          }
+        />
 
-        <div className="glass-panel p-4 flex items-center gap-4">
-          <div className="h-11 w-11 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
-            <Truck className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <div className="text-2xl font-extrabold tabular-nums text-[#E6F2EA]">
-              {summary ? formatTonnes(summary.tonnes_matched) : <Skeleton className="h-7 w-20" />}
-            </div>
-            <div className="text-xs text-[#8FA699] flex items-center gap-1.5">
-              <span>{matchSum ? `${matchSum.total_matches} matches` : 'Matched straw'}</span>
-              <DataSourceBadge source="simulated" />
-            </div>
-          </div>
-        </div>
+        <KpiCard
+          icon={Handshake}
+          tone="blue"
+          value={summary ? formatTonnes(summary.tonnes_matched) : <Skeleton className="h-7 w-16" />}
+          label="Matched Tonnes / Active"
+          badge={
+            <span className="inline-block rounded-full bg-[#163D27] border border-[#22C55E]/30 px-2 py-0.5 text-[10px] font-semibold text-[#4ADE80]">
+              {matchSum ? `${matchSum.total_matches} Confirmed` : 'Simulated'}
+            </span>
+          }
+        />
 
-        <div className="glass-panel p-4 flex items-center gap-4">
-          <div className="h-11 w-11 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-[#F5B301]">
-            <Sprout className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <div className="text-2xl font-extrabold tabular-nums text-[#E6F2EA]">
-              {summary ? formatTonnes(summary.tonnes_expected) : <Skeleton className="h-7 w-24" />}
-            </div>
-            <div className="text-xs text-[#8FA699] flex items-center gap-1.5">
-              <span>Expected Straw</span>
-              <DataSourceBadge source="model" />
-            </div>
-          </div>
-        </div>
+        <KpiCard
+          icon={ShieldCheck}
+          tone="green"
+          value={summary ? `${burnFreePct}%` : <Skeleton className="h-7 w-16" />}
+          label="Burn-Free Share"
+          footnote="Estimated, not verified"
+        />
       </div>
 
-      {/* Map + Right Highlight/Alert Column */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-8 glass-panel p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-bold text-[#E6F2EA]">Village Harvest &amp; Straw Choropleth</h2>
-              <p className="text-xs text-[#8FA699]">Esri World Imagery · Click or hover any village polygon</p>
+      {/* Row 2: 8-col Map + 4-col Selected Village & Decision Suggestion */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+        <Card
+          className="lg:col-span-8"
+          title="Punjab Overview Map — Sangrur & Tarn Taran"
+          right={
+            <div className="flex flex-wrap items-center gap-3 text-[11px]">
+              <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
+                <span className="h-2 w-2 rounded-full bg-[#38BDF8]" /> GROWING
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
+                <span className="h-2 w-2 rounded-full bg-[#F5B301]" /> READY_SOON
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
+                <span className="h-2 w-2 rounded-full bg-[#22C55E]" /> HARVESTED
+              </span>
+              <Link
+                to="/officer/villages"
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-pill)] bg-[#13221B] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] hover:text-white"
+              >
+                <Layers className="h-3 w-3" aria-hidden="true" />
+                <span>Layers</span>
+              </Link>
             </div>
-            <DataSourceBadge source="satellite" />
-          </div>
+          }
+        >
           {geoQ.isLoading ? (
-            <Skeleton className="h-[360px]" />
+            <Skeleton className="h-[340px]" />
           ) : (
             <SatelliteMap
               geojson={filteredGeo}
-              heightClass="h-[360px]"
-              legend={[
-                { label: 'Harvested', color: '#22C55E' },
-                { label: 'Ready Soon', color: '#F5B301' },
-                { label: 'Growing', color: '#38BDF8' },
-              ]}
+              onSelectFeature={setSelectedFeature}
+              heightClass="h-[340px]"
             />
           )}
-        </div>
+        </Card>
 
-        <div className="lg:col-span-4 space-y-4">
-          {/* Highlight card */}
-          <div className="glass-panel overflow-hidden">
-            <div className="relative h-32">
-              <img src={heroBg} alt="Punjab paddy fields" className="h-full w-full object-cover opacity-55" />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#101C17] via-[#101C17]/50 to-transparent" />
-              <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between">
-                <div>
-                  <div className="text-[11px] uppercase tracking-wider text-[#C6DCD0] font-semibold">
-                    Estimated Pilot Biomass
-                  </div>
-                  <div className="text-2xl font-extrabold tabular-nums text-white">
-                    {summary ? formatTonnes(summary.tonnes_expected) : '—'}
-                  </div>
-                </div>
-                <DataSourceBadge source="model" />
-              </div>
-            </div>
-            <div className="p-4 text-xs text-[#8FA699] space-y-2">
-              <p>{summary?.data_provenance_note || 'Satellite-based estimates without Punjab ground-truth labels.'}</p>
+        <div className="lg:col-span-4 flex flex-col gap-3.5">
+          {/* Selected Village Details */}
+          <Card
+            title="Selected Village Details"
+            className="flex-1 justify-between"
+            right={
               <Link
-                to="/provenance"
-                className="inline-flex items-center gap-1 text-[#22C55E] font-semibold hover:underline"
+                to="/officer/villages"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#60A5FA] hover:underline"
               >
-                <span>View Data Provenance</span>
+                <span>View Details</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
-            </div>
-          </div>
-
-          {/* Alert card */}
-          <div className="glass-panel p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-[#E6F2EA] flex items-center gap-2">
-                <Flame className="h-4 w-4 text-[#EF4444]" aria-hidden="true" />
-                <span>Burn Verification Summary</span>
-              </h2>
-              <Link to="/officer/burn" className="text-xs font-semibold text-[#F5B301] hover:underline">
-                Open Register
-              </Link>
-            </div>
-            {burnSum ? (
-              <div className="grid grid-cols-3 gap-2 text-center">
-                {['HIGH', 'MEDIUM', 'LOW'].map((tier) => (
-                  <div key={tier} className="rounded-xl border border-[#1F3A2D] bg-[#0E1A15] p-2.5">
-                    <div className="text-lg font-extrabold tabular-nums text-[#E6F2EA]">
-                      {formatNumber(burnSum.by_confidence?.[tier] || 0)}
+            }
+          >
+            {activeVillage ? (
+              <>
+                <div className="flex items-center gap-3">
+                  <img
+                    src={heroBg}
+                    alt="Paddy field"
+                    className="h-16 w-24 rounded-lg object-cover border border-[var(--border-pill)] shrink-0"
+                  />
+                  <div className="min-w-0 space-y-1">
+                    <div className="text-xs font-bold text-white truncate">
+                      {activeVillage.village_id} — {activeVillage.village_name}
                     </div>
-                    <div className="text-[10px] font-semibold text-[#8FA699]">{tier}</div>
+                    <div className="text-[11px] text-[var(--text-muted)]">{activeVillage.district}</div>
+                    <StatusChip status={activeVillage.harvest_status || 'HARVESTED'} />
                   </div>
-                ))}
+                </div>
+
+                <div className="space-y-1.5 text-xs pt-2 border-t border-[var(--border-subtle)]/70">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[var(--text-muted)]">District</span>
+                    <span className="font-semibold text-[var(--text-primary)]">{activeVillage.district}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[var(--text-muted)]">Expected Straw</span>
+                    <span className="font-semibold tabular-nums text-[var(--text-primary)]">
+                      {activeVillage.expected_straw_tonnes != null
+                        ? `${formatNumber(Math.round(activeVillage.expected_straw_tonnes))} t (Est.)`
+                        : '—'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[var(--text-muted)]">Confidence</span>
+                    {dec?.confidence ? (
+                      <ConfidenceBadge tag={dec.confidence.tag} reasons={dec.confidence.reasons} />
+                    ) : (
+                      <DataSourceBadge source="model" />
+                    )}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <Skeleton className="h-28" />
+            )}
+          </Card>
+
+          {/* Decision Suggestion */}
+          <Card
+            title="Decision Suggestion"
+            right={
+              <Link
+                to="/officer/decisions"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#1F7A4A] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#18623B]"
+              >
+                <span>View Analysis</span>
+                <ArrowRight className="h-3 w-3" />
+              </Link>
+            }
+          >
+            {decisionQ.isLoading ? (
+              <Skeleton className="h-14" />
+            ) : dec ? (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#4ADE80]">
+                  <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {dec.best_option === 'sell'
+                      ? 'Selling is Profitable! (Best: Sell)'
+                      : `Recommended: ${String(dec.best_option).toUpperCase()}`}
+                  </span>
+                </div>
+                <div className="text-xs text-[var(--text-secondary)] tabular-nums flex flex-wrap gap-2">
+                  <span>
+                    Expected Net:{' '}
+                    <strong className="text-[var(--accent-amber)]">
+                      {formatINR(dec.per_tonne_inr[dec.best_option]?.net)}/t
+                    </strong>
+                  </span>
+                  <span className="text-[var(--text-muted)]">|</span>
+                  <span>
+                    Break-even:{' '}
+                    <strong className="text-[var(--accent-amber)]">
+                      {formatINR(dec.break_even_price_per_tonne_inr)}/t
+                    </strong>
+                  </span>
+                </div>
               </div>
             ) : (
-              <Skeleton className="h-16" />
+              <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+                <Scale className="h-4 w-4 text-[var(--accent-amber)]" aria-hidden="true" />
+                <span>{summary?.data_provenance_note || 'Satellite-based estimates without Punjab ground-truth labels.'}</span>
+              </div>
             )}
-          </div>
+          </Card>
         </div>
       </div>
 
-      {/* Bottom Row: Harvest Volume Chart, Buyer Capacity List, Radial Gauge */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-5 glass-panel p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#E6F2EA]">Weekly Harvest Straw Volume</h2>
-            <DataSourceBadge source="model" />
-          </div>
-          <div className="h-52">
+      {/* Row 3: Bottom 3 Cards */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+        <Card className="lg:col-span-4" title="Weekly Harvest Timeline" hint="Kharif 2025">
+          <div className="h-44">
             {timelineQ.isLoading ? (
               <Skeleton className="h-full" />
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={timelineQ.data || []}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1F3A2D" />
-                  <XAxis dataKey="harvest_week" tick={{ fill: '#8FA699', fontSize: 10 }} />
-                  <YAxis tick={{ fill: '#8FA699', fontSize: 10 }} />
+                <BarChart data={timelineQ.data || []} barSize={22}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1E372B" vertical={false} />
+                  <XAxis dataKey="harvest_week" tick={{ fill: '#88A294', fontSize: 10 }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fill: '#88A294', fontSize: 10 }} axisLine={false} tickLine={false} width={44} />
                   <Tooltip
-                    contentStyle={{ backgroundColor: '#101C17', borderColor: '#1F3A2D', borderRadius: 10, fontSize: 12 }}
+                    contentStyle={{ backgroundColor: '#101C17', borderColor: '#1C3629', borderRadius: 10, fontSize: 12 }}
                   />
-                  <Bar dataKey="straw_tonnes_expected" name="Straw (t)" fill="#22C55E" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="straw_tonnes_expected" name="Straw (t)" fill="#22C55E" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}
           </div>
-        </div>
+        </Card>
 
-        <div className="lg:col-span-4 glass-panel p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#E6F2EA]">Buyer Capacity Utilisation</h2>
-            <DataSourceBadge source="simulated" />
+        <Card
+          className="lg:col-span-5"
+          title="Priority Villages Table"
+          right={
+            <Link
+              to="/officer/villages"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#60A5FA] hover:underline"
+            >
+              <span>View All ({summary ? formatNumber(summary.villages_monitored) : '1,078'})</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          }
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
+                  <th className="py-2 font-medium">Village</th>
+                  <th className="py-2 font-medium">District</th>
+                  <th className="py-2 font-medium">Status</th>
+                  <th className="py-2 font-medium text-right">Est. Straw</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-subtle)]/50">
+                {tableRows.map((v) => (
+                  <tr key={v.village_id} className="hover:bg-[#14241D]/60">
+                    <td className="py-2 font-semibold text-white whitespace-nowrap">{v.village_id}</td>
+                    <td className="py-2 text-[var(--text-secondary)] whitespace-nowrap">{v.district}</td>
+                    <td className="py-2 whitespace-nowrap">
+                      <StatusChip status={v.harvest_status} />
+                    </td>
+                    <td className="py-2 text-right tabular-nums text-[var(--text-primary)] whitespace-nowrap">
+                      {v.expected_straw_tonnes != null ? `${formatNumber(Math.round(v.expected_straw_tonnes))} t` : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <div className="space-y-3">
-            {(capQ.data || []).map((b) => (
-              <div key={b.buyer_id} className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#E6F2EA] truncate">{b.name}</span>
-                  <span className="tabular-nums text-[#F5B301]">{b.utilisation_pct}%</span>
-                </div>
-                <div className="h-2 rounded-full bg-[#0B1411] overflow-hidden border border-[#1F3A2D]">
-                  <div
-                    className="h-full rounded-full bg-[#22C55E]"
-                    style={{ width: `${Math.min(100, b.utilisation_pct)}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        </Card>
 
-        <div className="lg:col-span-3 glass-panel p-4 flex flex-col items-center justify-between">
-          <div className="w-full flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#E6F2EA]">Burn-Free Share</h2>
-            <DataSourceBadge source="satellite" />
-          </div>
-          <div className="h-40 w-full flex items-center justify-center relative">
-            <ResponsiveContainer width="100%" height="100%">
-              <RadialBarChart
-                cx="50%"
-                cy="55%"
-                innerRadius="65%"
-                outerRadius="95%"
-                barSize={14}
-                data={radialData}
-                startAngle={180}
-                endAngle={0}
-              >
-                <RadialBar background={{ fill: '#1A2E25' }} dataKey="value" cornerRadius={8} />
-              </RadialBarChart>
-            </ResponsiveContainer>
-            <div className="absolute inset-0 flex flex-col items-center justify-center pt-6">
-              <span className="text-2xl font-extrabold tabular-nums text-[#22C55E]">{burnFreePct}%</span>
-              <span className="text-[11px] text-[#8FA699]">No high/med burn</span>
-            </div>
-          </div>
-        </div>
+        <Card className="lg:col-span-3 justify-between" title="Diverted Biomass Impact">
+          <RadialGauge
+            value={divertedPct}
+            label="Diverted (Est.)"
+            sublabel="Estimated tonnes diverted from burning (not verified air-quality claim)"
+          />
+        </Card>
       </div>
     </SunehriShell>
   )

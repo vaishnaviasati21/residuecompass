@@ -1,5 +1,6 @@
 export const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1'
 export const USE_MOCK_FILL = String(import.meta.env.VITE_USE_MOCK_FILL ?? 'false').toLowerCase() === 'true'
+export const SHOW_API_HINTS = String(import.meta.env.VITE_SHOW_API_HINTS ?? 'true').toLowerCase() === 'true'
 
 const ACCESS_KEY = 'sunehri_access_token'
 const REFRESH_KEY = 'sunehri_refresh_token'
@@ -189,6 +190,7 @@ export const api = {
       body: JSON.stringify({ fulfilment_stage }),
     }),
   buyers: (params) => request(`/buyers${qs(params)}`),
+  buyer: (id) => request(`/buyers/${encodeURIComponent(id)}`),
   buyersCapacity: () => request('/buyers/capacity'),
 
   // Burn events
@@ -203,6 +205,12 @@ export const api = {
 
   // Notifications & Jobs & Demo
   notifications: (params) => request(`/notifications${qs(params)}`),
+  sendNotification: (payload) =>
+    request('/notifications/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
   runJob: (job, village_id = null) =>
     request('/jobs/run', {
       method: 'POST',
@@ -211,4 +219,5 @@ export const api = {
     }),
   jobStatus: (runId) => request(`/jobs/${encodeURIComponent(runId)}`),
   demoRun: (village_id) => request(`/demo/run${qs({ village_id })}`, { method: 'POST' }),
+  demoReset: () => request('/demo/reset', { method: 'POST' }),
 }
