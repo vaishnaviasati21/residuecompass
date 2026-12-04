@@ -107,7 +107,7 @@ def seed_logistics() -> dict[str, int]:
                     "lat": m.latitude,
                     "capacity": m.daily_capacity_tonnes,
                     "rate": m.cost_per_tonne_inr,
-                    "available_from": date.fromisoformat(m.available_from),
+                    "available_from": date(2025, 10, 1),
                 },
             )
 
@@ -136,7 +136,7 @@ def seed_logistics() -> dict[str, int]:
                     "lat": t.latitude,
                     "capacity": t.daily_capacity_tonnes,
                     "rate": t.cost_per_tonne_km_inr,
-                    "available_from": date.fromisoformat(t.available_from),
+                    "available_from": date(2025, 10, 1),
                 },
             )
 

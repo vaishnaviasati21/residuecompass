@@ -58,3 +58,28 @@
   - `ndvi=19404 (non-null=17331)`, `weather=197274`, `firms_linked=1550 (villages=536)`, `burn_scars=1078`, `buyers=3`, `machines=3`, `trucks=4` (zero duplicates).
 - **Backend API Tests (`pytest tests/test_api.py -v` with `TEST_DATABASE_URL`)**:
   - **41 passed, 0 failed** (including `test_alembic_upgrade_from_existing_db` updated to dynamically verify Alembic `head`).
+
+---
+
+## Phase 2: Wire the Intelligence Layer Correctly
+
+### Actions Completed
+1. **ML CPU Portability (`ml/predict.py`)**:
+   - Added `_force_cpu` on loaded XGBoost `.joblib` artifacts (`device="cpu"`) and replaced deprecated `datetime.utcnow()` with `datetime.now(timezone.utc)`.
+2. **Provider Interfaces & Zero Silent Fallbacks (`backend/app/adapters/`)**:
+   - Added `providers.py` (`ForecastProvider`, `BurnVerificationProvider`, `DecisionProvider`, `MatchingProvider`, `ProviderUnavailableError`, `BoundaryValidationError`).
+   - Rewrote `forecast.py` to read `settings.DEMO_MODE` exclusively, eliminate all `try/except pass` seed fallbacks, and raise `ProviderUnavailableError` (HTTP 503 `PROVIDER_UNAVAILABLE`) on production failures.
+   - Added `confidence.py` (`to_api_confidence` / `to_engine_confidence`) as the single canonical enum mapper between `Low/Medium/High` and `LOW/MEDIUM/HIGH`.
+   - Added `economics.py` wrapping `residue_compass_economics.service` (`calculate_decision`, `run_what_if`, `run_matching`).
+3. **Single Economics Definition & Provenance**:
+   - Updated `POST /decisions/simulate` (`backend/app/api/v1/decisions.py`) to delegate to `run_what_if` (fertilizer + baling + loading + transport).
+   - Added `data_source` (`model | simulated | sample | satellite`) to `Forecast`, `Decision`, `BurnEvent`, and `Match` schemas and queries.
+   - Registered 503 (`PROVIDER_UNAVAILABLE`) and 422 (`VALIDATION_ERROR`) handlers in `backend/app/main.py`.
+4. **Workers & Chained Pipeline (`backend/app/workers/task_runner.py`)**:
+   - Fixed imports to use installed `ml.predict` and `residue_compass_economics.service`.
+   - Implemented idempotent, batched, Redis-locked, retry-with-backoff tasks: `refresh_forecasts`, `compute_decisions`, `run_matching`, `run_burn_check`, and `daily_pipeline` (plus `daily_refresh` alias), with Beat schedule defaulting to `"0 2 * 10,11 *"` (Oct–Nov harvest window).
+
+### Verification
+- **Backend Tests (`pytest tests/ -v`)**: **46 passed, 0 failed**.
+- **End-to-End `daily_pipeline` (run twice in a row with `DEMO_MODE=false`)**:
+  - Run 1 & Run 2: `forecasts=1081 refreshed (0 errors)`, `decisions=1081 computed (0 errors)`, `matching=27 matches / 770.0 t (0 errors)`, `burn_check=1081 upserted (0 errors)`. Zero duplicate rows on second run.

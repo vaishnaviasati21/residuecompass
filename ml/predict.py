@@ -17,7 +17,7 @@ import os
 import sys
 import csv
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import numpy as np
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -265,7 +265,7 @@ def predict_village(village_id: str) -> dict:
             "reasons": reasons
         },
         "model_version": "xgb-cuda-v2.0",
-        "generated_at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     }
 
 

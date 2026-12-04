@@ -417,18 +417,18 @@ def _run_matching() -> dict[str, Any]:
         if bookings:
             rows_to_upsert = [
                 {
-                    "id": bk["booking_id"],
+                    "id": bk["match_id"],
                     "vid": bk["village_id"],
                     "bid": bk["buyer_id"],
                     "bal": bk["baler_id"],
                     "trk": bk["truck_id"],
-                    "t": bk["allocated_tonnes"],
-                    "pd": date.fromisoformat(str(bk["scheduled_date"])),
-                    "price": bk["buyer_offer_price_inr_per_tonne"],
+                    "t": bk["matched_tonnes"],
+                    "pd": date.fromisoformat(str(bk["pickup_date"])),
+                    "price": bk["price_inr_per_tonne"],
                     "st": "PROPOSED",
                     "ds": res.get("data_source", "simulated"),
                     "ca": datetime.now(timezone.utc),
-                    "net": bk.get("estimated_farmer_net_profit_inr"),
+                    "net": bk.get("estimated_farmer_net_revenue_inr"),
                 }
                 for bk in bookings
             ]
@@ -513,10 +513,13 @@ def _run_burn_check(village_id: Optional[str] = None) -> dict[str, Any]:
                             VALUES
                                 (:eid, :vid, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326), :dt, :tag,
                                  CAST(:ev AS jsonb), :src, :ds)
-                            ON CONFLICT (village_id, detected_on, COALESCE(source, 'unknown')) DO UPDATE SET
+                            ON CONFLICT (event_id) DO UPDATE SET
+                                village_id     = EXCLUDED.village_id,
                                 geom           = EXCLUDED.geom,
+                                detected_on    = EXCLUDED.detected_on,
                                 confidence_tag = EXCLUDED.confidence_tag,
                                 evidence       = EXCLUDED.evidence,
+                                source         = EXCLUDED.source,
                                 data_source    = EXCLUDED.data_source
                         """),
                         to_upsert,
