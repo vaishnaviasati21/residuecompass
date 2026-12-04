@@ -13,15 +13,15 @@ from string import Formatter
 _TEMPLATES: dict[str, dict[str, str]] = {
     "match_confirmed": {
         "en": (
-            "Good news! {buyer_name} will collect your paddy straw on {pickup_date}. "
+            "Sunehri: Good news! {buyer_name} will collect your paddy straw on {pickup_date}. "
             "You will receive ₹{price} per tonne. Contact your block officer for details."
         ),
         "hi": (
-            "शुभ समाचार! {buyer_name} आपके धान के पराली को {pickup_date} को उठाएगा। "
+            "सुनेहरी: शुभ समाचार! {buyer_name} आपके धान के पराली को {pickup_date} को उठाएगा। "
             "आपको प्रति टन ₹{price} मिलेगा। विवरण के लिए अपने ब्लॉक अधिकारी से संपर्क करें।"
         ),
         "pa": (
-            "ਖੁਸ਼ਖਬਰੀ! {buyer_name} ਤੁਹਾਡੀ ਪਰਾਲੀ {pickup_date} ਨੂੰ ਚੁੱਕੇਗਾ। "
+            "ਸੁਨੇਹਰੀ: ਖੁਸ਼ਖਬਰੀ! {buyer_name} ਤੁਹਾਡੀ ਪਰਾਲੀ {pickup_date} ਨੂੰ ਚੁੱਕੇਗਾ। "
             "ਤੁਹਾਨੂੰ ₹{price} ਪ੍ਰਤੀ ਟਨ ਮਿਲੇਗਾ। ਜ਼ਿਆਦਾ ਜਾਣਕਾਰੀ ਲਈ ਆਪਣੇ ਬਲਾਕ ਅਧਿਕਾਰੀ ਨਾਲ ਸੰਪਰਕ ਕਰੋ।"
         ),
     },
@@ -55,17 +55,17 @@ _TEMPLATES: dict[str, dict[str, str]] = {
     },
     "daily_digest": {
         "en": (
-            "Daily digest ({date}): {villages_ready} villages ready to harvest, "
+            "Sunehri Daily digest ({date}): {villages_ready} villages ready to harvest, "
             "{matches_pending} matches awaiting confirmation, "
             "{burns_today} burn events detected today."
         ),
         "hi": (
-            "दैनिक सारांश ({date}): {villages_ready} गाँव कटाई के लिए तैयार, "
+            "सुनेहरी दैनिक सारांश ({date}): {villages_ready} गाँव कटाई के लिए तैयार, "
             "{matches_pending} मिलान पुष्टि की प्रतीक्षा में, "
             "{burns_today} आग की घटनाएं आज पाई गईं।"
         ),
         "pa": (
-            "ਰੋਜ਼ਾਨਾ ਸਾਰ ({date}): {villages_ready} ਪਿੰਡ ਵਾਢੀ ਲਈ ਤਿਆਰ, "
+            "ਸੁਨੇਹਰੀ ਰੋਜ਼ਾਨਾ ਸਾਰ ({date}): {villages_ready} ਪਿੰਡ ਵਾਢੀ ਲਈ ਤਿਆਰ, "
             "{matches_pending} ਮੇਲ ਪੁਸ਼ਟੀ ਦੀ ਉਡੀਕ ਵਿੱਚ, "
             "{burns_today} ਅੱਜ ਅੱਗ ਦੀਆਂ ਘਟਨਾਵਾਂ ਮਿਲੀਆਂ।"
         ),

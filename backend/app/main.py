@@ -42,17 +42,17 @@ async def lifespan(app: FastAPI):
     validate_security_config()
     mode = "DEMO" if settings.DEMO_MODE else "PRODUCTION"
     logger.info("=" * 60)
-    logger.info(" Residue Compass API  –  mode: %s", mode)
+    logger.info(" Sunehri API  –  mode: %s", mode)
     logger.info(" Docs: http://127.0.0.1:8000/docs")
     logger.info("=" * 60)
     yield
 
 
 app = FastAPI(
-    title="Residue Compass API",
+    title="Sunehri API",
     version="1.0.0",
     description=(
-        "API for the Residue Compass paddy-straw management platform.\n\n"
+        "API for the Sunehri paddy-straw management platform.\n\n"
         "**Roles**: officer (full access) · farmer (own village) · buyer (own matches)\n\n"
         "**Demo mode**: set `DEMO_MODE=true` to enable `/api/v1/demo/*` endpoints."
     ),

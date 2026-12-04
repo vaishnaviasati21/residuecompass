@@ -1,4 +1,4 @@
-# Progress Log - Residue Compass (Part 4: Economics, Matching, and Validation)
+# Progress Log - Sunehri (formerly Residue Compass, Part 4: Economics, Matching, and Validation)
 
 ## Current Status: Completed & Tested (100% Complete)
 - **Workspace:** `d:\IIT INDORE HACKATHON\RESIDUE-COMPASS`
