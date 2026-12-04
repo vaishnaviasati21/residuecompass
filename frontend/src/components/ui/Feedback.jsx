@@ -1,10 +1,12 @@
 import { AlertCircle, Inbox, RefreshCw } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 
 export function Skeleton({ className = 'h-6 w-full' }) {
   return <div className={`animate-pulse rounded-xl bg-[#1A2E25] ${className}`} aria-hidden="true" />
 }
 
 export function ErrorBanner({ error, onRetry }) {
+  const { t } = useTranslation()
   if (!error) return null
   return (
     <div
@@ -22,18 +24,19 @@ export function ErrorBanner({ error, onRetry }) {
           className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/40 bg-red-500/15 px-3 py-1 text-xs font-semibold text-red-100 hover:bg-red-500/25"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Retry</span>
+          <span>{t('common.retry')}</span>
         </button>
       )}
     </div>
   )
 }
 
-export function EmptyState({ title = 'No data available', subtitle }) {
+export function EmptyState({ title, subtitle }) {
+  const { t } = useTranslation()
   return (
     <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#1F3A2D] bg-[#0E1A15]/60 px-6 py-10 text-center">
       <Inbox className="h-8 w-8 text-[#637D6F] mb-2" aria-hidden="true" />
-      <p className="text-sm font-semibold text-[#C6DCD0]">{title}</p>
+      <p className="text-sm font-semibold text-[#C6DCD0]">{title || t('common.empty')}</p>
       {subtitle && <p className="mt-1 text-xs text-[#8FA699] max-w-md">{subtitle}</p>}
     </div>
   )

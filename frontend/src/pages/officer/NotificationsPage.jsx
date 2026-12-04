@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { Bell } from 'lucide-react'
 import { SunehriShell } from '../../components/layout/SunehriShell.jsx'
 import { StatusChip } from '../../components/ui/Badges.jsx'
@@ -7,6 +8,7 @@ import { api } from '../../lib/api.js'
 import { formatDate } from '../../lib/format.js'
 
 export default function NotificationsPage() {
+  const { t } = useTranslation()
   const notifQ = useQuery({
     queryKey: ['notifications-list'],
     queryFn: () => api.notifications({ limit: 100, offset: 0 }),
@@ -15,21 +17,21 @@ export default function NotificationsPage() {
   const items = notifQ.data?.items || []
 
   return (
-    <SunehriShell title="Notifications Log">
+    <SunehriShell title={t('notifications.title')}>
       {notifQ.error && <ErrorBanner error={notifQ.error} onRetry={notifQ.refetch} />}
 
       <div className="glass-panel p-4 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold text-[#E6F2EA] flex items-center gap-2">
             <Bell className="h-4 w-4 text-[#22C55E]" />
-            <span>Dispatched Messages ({notifQ.data?.total ?? items.length})</span>
+            <span>{t('notifications.dispatchedTitle', { count: notifQ.data?.total ?? items.length })}</span>
           </h2>
         </div>
 
         {notifQ.isLoading ? (
           <Skeleton className="h-64" />
         ) : items.length === 0 ? (
-          <EmptyState title="No notifications dispatched yet" />
+          <EmptyState title={t('notifications.empty')} />
         ) : (
           <div className="space-y-2.5">
             {items.map((n) => (
@@ -39,7 +41,9 @@ export default function NotificationsPage() {
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-[#E6F2EA]">{n.match_id || `Notification #${n.id}`}</span>
+                    <span className="font-bold text-[#E6F2EA]">
+                      {n.match_id || t('notifications.itemFallback', { id: n.id })}
+                    </span>
                     <span className="rounded bg-[#14241D] px-1.5 py-0.5 text-[10px] uppercase text-[#8FA699]">
                       {n.channel} · {n.language}
                     </span>

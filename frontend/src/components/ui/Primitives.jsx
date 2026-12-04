@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Check, Copy } from 'lucide-react'
 import { RadialBar, RadialBarChart, ResponsiveContainer } from 'recharts'
 import { SHOW_API_HINTS } from '../../lib/api.js'
+import { useEnumLabel } from '../../lib/enums.js'
 
 export function ApiHint({ text }) {
   if (!SHOW_API_HINTS || !text) return null
@@ -69,6 +71,8 @@ export function KpiCard({ icon: Icon, tone = 'green', value, secondaryValue = nu
 const STAGES = ['assigned', 'baled', 'in_transit', 'delivered']
 
 export function StageTracker({ currentStage = 'assigned', compact = false }) {
+  const { t } = useTranslation()
+  const enumLabel = useEnumLabel()
   const activeIdx = Math.max(0, STAGES.indexOf(currentStage))
   return (
     <div className="w-full">
@@ -89,7 +93,9 @@ export function StageTracker({ currentStage = 'assigned', compact = false }) {
               >
                 {idx + 1}.
               </div>
-              <div className="text-[11px] font-medium text-[var(--text-primary)] leading-tight">{stage}</div>
+              <div className="text-[11px] font-medium text-[var(--text-primary)] leading-tight">
+                {enumLabel('stage', stage)}
+              </div>
               <div
                 className={`text-[10px] ${
                   isDone
@@ -99,7 +105,7 @@ export function StageTracker({ currentStage = 'assigned', compact = false }) {
                       : 'text-[var(--text-muted)]'
                 }`}
               >
-                {isDone ? '(Done)' : isActive ? '(Active)' : '(Pending)'}
+                ({isDone ? t('stage.done') : isActive ? t('stage.active') : t('stage.pending')})
               </div>
             </div>
           )
@@ -170,7 +176,8 @@ export function SliderField({ id, label, value, min, max, step, prefix = '', uni
   )
 }
 
-export function JsonPanel({ data, title = 'API Response' }) {
+export function JsonPanel({ data, title }) {
+  const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
   const text = JSON.stringify(data, null, 2)
 
@@ -183,14 +190,14 @@ export function JsonPanel({ data, title = 'API Response' }) {
   return (
     <div className="rounded-xl border border-[var(--border-subtle)] bg-[#070E0B] overflow-hidden">
       <div className="flex items-center justify-between px-3 py-2 border-b border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
-        <span className="font-semibold">{title}</span>
+        <span className="font-semibold">{title || t('common.apiResponse')}</span>
         <button
           type="button"
           onClick={handleCopy}
           className="inline-flex items-center gap-1 rounded-md border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)] hover:text-white"
         >
           {copied ? <Check className="h-3 w-3 text-[var(--accent-green)]" /> : <Copy className="h-3 w-3" />}
-          <span>{copied ? 'Copied' : 'Copy'}</span>
+          <span>{copied ? t('common.copied') : t('common.copy')}</span>
         </button>
       </div>
       <pre className="p-3 text-[11px] leading-relaxed text-[#A7D7BA] overflow-x-auto max-h-64 font-mono">{text}</pre>

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Database } from 'lucide-react'
 import { SunehriShell } from '../components/layout/SunehriShell.jsx'
 import { DataSourceBadge } from '../components/ui/Badges.jsx'
@@ -6,11 +7,12 @@ import { ErrorBanner, Skeleton } from '../components/ui/Feedback.jsx'
 import { api } from '../lib/api.js'
 
 export default function ProvenancePage() {
+  const { t } = useTranslation()
   const provQ = useQuery({ queryKey: ['provenance'], queryFn: api.provenance })
   const data = provQ.data
 
   return (
-    <SunehriShell title="Data Provenance & Known Limitations">
+    <SunehriShell title={t('provenance.title')}>
       {provQ.error && <ErrorBanner error={provQ.error} onRetry={provQ.refetch} />}
 
       {provQ.isLoading ? (
@@ -35,7 +37,9 @@ export default function ProvenancePage() {
                   </div>
                   <DataSourceBadge source={src.is_simulated ? 'simulated' : src.category} />
                 </div>
-                <div className="text-[11px] text-[#F5B301] font-semibold">Period: {src.period}</div>
+                <div className="text-[11px] text-[#F5B301] font-semibold">
+                  {t('provenance.period', { period: src.period })}
+                </div>
                 <p className="text-xs text-[#8FA699] leading-relaxed">{src.limitations}</p>
               </div>
             ))}

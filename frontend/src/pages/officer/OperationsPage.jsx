@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Check, Copy, KeyRound, MessageSquare, Play } from 'lucide-react'
 import { SunehriShell } from '../../components/layout/SunehriShell.jsx'
 import { DataSourceBadge, StatusChip } from '../../components/ui/Badges.jsx'
@@ -17,6 +18,7 @@ const JOBS = [
 ]
 
 export default function OperationsPage() {
+  const { t } = useTranslation()
   const [runs, setRuns] = useState([])
   const [inviteRole, setInviteRole] = useState('farmer')
   const [targetId, setTargetId] = useState('')
@@ -70,7 +72,6 @@ export default function OperationsPage() {
     onError: (e) => setErr(e),
   })
 
-  // Poll running jobs
   useEffect(() => {
     const runningIds = runs.filter((r) => r.status === 'running' || r.status === 'queued').map((r) => r.run_id)
     if (runningIds.length === 0) return undefined
@@ -97,12 +98,12 @@ export default function OperationsPage() {
   const prov = provQ.data
 
   return (
-    <SunehriShell provenanceLabel="Provenance: System & Jobs">
+    <SunehriShell provenanceKey="topbar.provenanceSystem">
       {err && <ErrorBanner error={err} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
         {/* Top Left: Background Jobs & Demo Loop */}
-        <Card className="lg:col-span-6" title="Background Jobs & Demo Loop" hint="POST /jobs/run">
+        <Card className="lg:col-span-6" title={t('operations.jobsTitle')} hint="POST /jobs/run">
           <div className="flex flex-wrap gap-2">
             {JOBS.map((job) => (
               <button
@@ -125,13 +126,13 @@ export default function OperationsPage() {
               className="w-full rounded-xl bg-gradient-to-r from-[#D99B16] via-[#5BA847] to-[#1E6B43] hover:opacity-95 py-2.5 px-4 text-xs font-extrabold text-white flex items-center justify-center gap-2 shadow-lg transition-opacity"
             >
               <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-              <span>{demoMut.isPending ? 'Running Demo Loop...' : 'Run End-to-End Demo Loop (POST /demo/run)'}</span>
+              <span>{demoMut.isPending ? t('operations.demoRunning') : t('operations.demoButton')}</span>
             </button>
           )}
 
           {demoResult && (
             <div className="rounded-xl border border-[var(--accent-green)]/40 bg-[#163D27]/40 p-3 text-xs space-y-1">
-              <div className="font-bold text-[var(--accent-green-bright)]">Demo Loop Completed</div>
+              <div className="font-bold text-[var(--accent-green-bright)]">{t('operations.demoCompleted')}</div>
               <pre className="text-[11px] text-[var(--text-secondary)] overflow-x-auto">
                 {JSON.stringify(demoResult, null, 2)}
               </pre>
@@ -139,10 +140,10 @@ export default function OperationsPage() {
           )}
 
           <div className="space-y-2 pt-1">
-            <div className="text-xs font-semibold text-[var(--text-muted)]">Live Job Status</div>
+            <div className="text-xs font-semibold text-[var(--text-muted)]">{t('operations.liveJobStatus')}</div>
             {runs.length === 0 ? (
               <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] p-3 text-xs text-[var(--text-muted)]">
-                Trigger any job pill above to track live execution via GET /jobs/&#123;run_id&#125;.
+                {t('operations.liveJobEmpty')}
               </div>
             ) : (
               <div className="space-y-2">
@@ -174,10 +175,10 @@ export default function OperationsPage() {
         </Card>
 
         {/* Top Right: Invite Code Generator */}
-        <Card className="lg:col-span-6 justify-between" title="Invite Code Generator" hint="POST /auth/invites">
+        <Card className="lg:col-span-6 justify-between" title={t('operations.inviteTitle')} hint="POST /auth/invites">
           <div className="space-y-3 text-xs">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-[var(--text-muted)]">Role toggle pills:</span>
+              <span className="text-[var(--text-muted)]">{t('operations.roleToggleLabel')}</span>
               <div className="inline-flex gap-2">
                 {['farmer', 'buyer'].map((r) => (
                   <button
@@ -187,20 +188,22 @@ export default function OperationsPage() {
                       setInviteRole(r)
                       setTargetId('')
                     }}
-                    className={`rounded-full px-4 py-1 font-semibold capitalize border transition-colors ${
+                    className={`rounded-full px-4 py-1 font-semibold border transition-colors ${
                       inviteRole === r
                         ? 'bg-[#163D27] border-[var(--accent-green)] text-white'
                         : 'bg-[var(--bg-subcard)] border-[var(--border-subtle)] text-[var(--text-muted)]'
                     }`}
                   >
-                    {r}
+                    {t(`roles.${r}`)}
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="flex items-center justify-between gap-3">
-              <label htmlFor="invite-target" className="text-[var(--text-muted)] shrink-0">Target Dropdown:</label>
+              <label htmlFor="invite-target" className="text-[var(--text-muted)] shrink-0">
+                {t('operations.targetDropdownLabel')}
+              </label>
               <select
                 id="invite-target"
                 value={activeTarget}
@@ -222,17 +225,19 @@ export default function OperationsPage() {
             </div>
 
             <div className="flex items-center justify-between gap-3">
-              <label htmlFor="invite-expiry" className="text-[var(--text-muted)] shrink-0">Expiry (1–720h):</label>
+              <label htmlFor="invite-expiry" className="text-[var(--text-muted)] shrink-0">
+                {t('operations.expiryLabel')}
+              </label>
               <select
                 id="invite-expiry"
                 value={expiresHours}
                 onChange={(e) => setExpiresHours(Number(e.target.value))}
                 className="flex-1 max-w-xs h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-xs text-white focus:outline-none"
               >
-                <option value={24}>24 Hours</option>
-                <option value={72}>72 Hours</option>
-                <option value={168}>168 Hours (7 Days)</option>
-                <option value={720}>720 Hours (30 Days)</option>
+                <option value={24}>{t('operations.hours24')}</option>
+                <option value={72}>{t('operations.hours72')}</option>
+                <option value={168}>{t('operations.hours168')}</option>
+                <option value={720}>{t('operations.hours720')}</option>
               </select>
             </div>
           </div>
@@ -245,20 +250,22 @@ export default function OperationsPage() {
               className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-green)] hover:bg-[#16A34A] px-4 py-2.5 text-xs font-extrabold text-[#07150D] transition-colors disabled:opacity-50"
             >
               <KeyRound className="h-4 w-4" aria-hidden="true" />
-              <span>{inviteMut.isPending ? 'Generating...' : 'Generate Invite Code'}</span>
+              <span>{inviteMut.isPending ? t('operations.generatingInvite') : t('operations.generateInvite')}</span>
             </button>
 
             {createdInvite && (
               <div className="flex-1 min-w-[200px] rounded-xl border border-[var(--accent-green)]/40 bg-[var(--bg-subcard)] px-3 py-2 flex items-center justify-between gap-2 text-xs">
                 <div className="min-w-0">
-                  <div className="font-mono font-bold text-white truncate">Code: {createdInvite.code}</div>
+                  <div className="font-mono font-bold text-white truncate">
+                    {t('operations.codePrefix', { code: createdInvite.code })}
+                  </div>
                   <div className="text-[10px] text-[var(--text-muted)] truncate">
-                    Bound to {createdInvite.village_id || createdInvite.buyer_id}
+                    {t('operations.boundTo', { target: createdInvite.village_id || createdInvite.buyer_id })}
                   </div>
                 </div>
                 <button
                   type="button"
-                  aria-label="Copy invite code"
+                  aria-label={t('operations.copyInviteAria')}
                   onClick={() => {
                     navigator.clipboard?.writeText(createdInvite.code)
                     setCopiedInvite(true)
@@ -274,7 +281,7 @@ export default function OperationsPage() {
         </Card>
 
         {/* Bottom Left: Multilingual Notification Log */}
-        <Card className="lg:col-span-6" title="Multilingual Notification Log" hint="GET /notifications">
+        <Card className="lg:col-span-6" title={t('operations.notifLogTitle')} hint="GET /notifications">
           {notifQ.isLoading ? (
             <Skeleton className="h-48" />
           ) : (
@@ -282,9 +289,9 @@ export default function OperationsPage() {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
-                    <th className="py-2 font-medium">Channel / Lang</th>
-                    <th className="py-2 font-medium">Message</th>
-                    <th className="py-2 font-medium text-right">Status</th>
+                    <th className="py-2 font-medium">{t('operations.colChannelLang')}</th>
+                    <th className="py-2 font-medium">{t('operations.colMessage')}</th>
+                    <th className="py-2 font-medium text-right">{t('operations.colStatus')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)]/50">
@@ -309,7 +316,7 @@ export default function OperationsPage() {
         </Card>
 
         {/* Bottom Right: Data Provenance & Model Caveats */}
-        <Card className="lg:col-span-6 justify-between" title="Data Provenance & Model Caveats" hint="GET /meta/provenance">
+        <Card className="lg:col-span-6 justify-between" title={t('operations.provenanceTitle')} hint="GET /meta/provenance">
           {provQ.isLoading ? (
             <Skeleton className="h-48" />
           ) : (
@@ -318,7 +325,15 @@ export default function OperationsPage() {
                 {Object.entries(prov?.sources || {}).map(([key, val]) => (
                   <div key={key} className="py-2.5 flex items-center justify-between gap-2 text-xs">
                     <span className="font-medium text-white capitalize">{key.replace(/_/g, ' ')}</span>
-                    <DataSourceBadge source={String(val).toLowerCase().includes('sim') ? 'simulated' : String(val).toLowerCase().includes('model') ? 'model' : 'satellite'} />
+                    <DataSourceBadge
+                      source={
+                        String(val).toLowerCase().includes('sim')
+                          ? 'simulated'
+                          : String(val).toLowerCase().includes('model')
+                            ? 'model'
+                            : 'satellite'
+                      }
+                    />
                   </div>
                 ))}
               </div>
@@ -326,10 +341,9 @@ export default function OperationsPage() {
               <div className="rounded-xl border border-[#F5B301]/45 bg-[#2A200B] p-3 flex items-start gap-2.5 text-xs">
                 <AlertTriangle className="h-4 w-4 text-[var(--accent-amber)] shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
-                  <strong className="text-[var(--accent-amber)]">Prototype Calibration Notice: </strong>
+                  <strong className="text-[var(--accent-amber)]">{t('operations.calibrationTitle')} </strong>
                   <span className="text-[#E5D5A8]">
-                    {prov?.ground_truth_warning ||
-                      'No physical weighbridge or field harvest ground-truth logs exist; tonnage and air-quality figures are agronomic estimates, not verified measurements.'}
+                    {prov?.ground_truth_warning || t('operations.calibrationFallback')}
                   </span>
                 </div>
               </div>

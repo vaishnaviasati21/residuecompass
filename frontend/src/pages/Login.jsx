@@ -4,14 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { ChevronDown, Eye, EyeOff, KeyRound, AlertCircle, CheckCircle2 } from 'lucide-react'
 import heroBg from '../assets/hero.png'
 import { SunehriLogo } from '../components/ui/SunehriLogo.jsx'
+import { LanguageSwitcher } from '../components/LanguageSwitcher.jsx'
 import { api } from '../lib/api.js'
 import { homeFor, useAuth } from '../lib/auth.jsx'
-import { setLanguage } from '../i18n/index.js'
 
 const ROLES = ['officer', 'farmer', 'buyer']
 
 export default function Login({ onNavigate }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { login, loginWithOtp, loading } = useAuth()
 
   const [roleTab, setRoleTab] = useState('officer')
@@ -39,7 +39,7 @@ export default function Login({ onNavigate }) {
       const me = await login(username.trim(), password)
       onNavigate(homeFor(me.role))
     } catch (err) {
-      setError(err.message || 'Login failed')
+      setError(err.message || t('login.failed'))
     }
   }
 
@@ -52,7 +52,7 @@ export default function Login({ onNavigate }) {
       const res = await api.requestOtp(otpPhone.trim())
       setOtpSentMsg(t('login.otp_sent_to', { phone: res.phone }))
     } catch (err) {
-      setError(err.message || 'Failed to send OTP')
+      setError(err.message || t('login.otpSendFailed'))
     } finally {
       setSendingOtp(false)
     }
@@ -65,7 +65,7 @@ export default function Login({ onNavigate }) {
       const me = await loginWithOtp(otpPhone.trim(), otpCode.trim())
       onNavigate(homeFor(me.role))
     } catch (err) {
-      setError(err.message || 'OTP verification failed')
+      setError(err.message || t('login.otpVerifyFailed'))
     }
   }
 
@@ -81,7 +81,7 @@ export default function Login({ onNavigate }) {
       />
 
       <section
-        aria-label="Sign in to SUNEHRI"
+        aria-label={t('login.ariaLabel')}
         style={{
           backgroundColor: 'var(--login-card-bg)',
           borderColor: 'var(--login-card-border)',
@@ -99,13 +99,13 @@ export default function Login({ onNavigate }) {
             className="mt-1.5 text-[26px] font-extrabold tracking-[0.02em] leading-tight"
             style={{ color: 'var(--login-title-color)' }}
           >
-            SUNEHRI
+            {t('brand')}
           </h1>
           <p
             className="mt-1 text-[12.5px] font-medium leading-[1.35] max-w-[340px]"
             style={{ color: 'var(--login-text-secondary)' }}
           >
-            {t('tagline')}
+            {t('loginTagline')}
           </p>
           <p className="mt-0.5 text-[12px] font-medium" style={{ color: 'var(--login-text-secondary)' }}>
             {t('pilot_scope')}
@@ -206,7 +206,7 @@ export default function Login({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => setShowPw((v) => !v)}
-                  aria-label={showPw ? 'Hide password' : 'Show password'}
+                  aria-label={showPw ? t('login.hidePassword') : t('login.showPassword')}
                   className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[#5A685F] hover:text-[#16231C]"
                 >
                   {showPw ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
@@ -333,37 +333,15 @@ export default function Login({ onNavigate }) {
           <span>{otpMode ? t('login.back_to_password') : t('login.otp_toggle')}</span>
         </button>
 
-        {/* Language links */}
-        <div className="mt-4 flex items-center justify-center gap-5 text-[12.5px]">
-          {[
-            { code: 'pa', label: 'Punjabi' },
-            { code: 'hi', label: 'Hindi' },
-            { code: 'en', label: 'English' },
-          ].map((lang) => {
-            const active = i18n.language === lang.code
-            return (
-              <button
-                key={lang.code}
-                type="button"
-                onClick={() => setLanguage(lang.code)}
-                className={`transition-colors ${
-                  active
-                    ? 'font-bold text-[#216E39] underline underline-offset-4'
-                    : 'font-medium text-[#2D3D32] hover:text-[#16231C]'
-                }`}
-              >
-                {lang.label}
-              </button>
-            )
-          })}
-        </div>
+        {/* Language switcher */}
+        <LanguageSwitcher variant="light-links" className="mt-4" />
 
         {/* Real status footer */}
         <div
           className="mt-3 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11.5px]"
           style={{ color: 'var(--login-text-muted)' }}
         >
-          <span>Sangrur &amp; Tarn Taran: 1,078 villages</span>
+          <span>{t('login.villagesChip')}</span>
           <span aria-hidden="true">|</span>
           <span className="inline-flex items-center gap-1.5 font-medium">
             <span

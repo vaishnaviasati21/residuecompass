@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import {
   Area,
   AreaChart,
@@ -19,11 +20,14 @@ import { ConfidenceBadge, DataSourceBadge, StatusChip } from '../../components/u
 import { DataTable } from '../../components/ui/DataTable.jsx'
 import { EmptyState, ErrorBanner, Skeleton } from '../../components/ui/Feedback.jsx'
 import { api } from '../../lib/api.js'
+import { useEnumLabel } from '../../lib/enums.js'
 import { formatDate, formatNumber, formatTonnes } from '../../lib/format.js'
 
 const PAGE_SIZE = 50
 
 export default function VillageIntelligence() {
+  const { t } = useTranslation()
+  const enumLabel = useEnumLabel()
   const [search, setSearch] = useState('')
   const [district, setDistrict] = useState('')
   const [confidence, setConfidence] = useState('')
@@ -80,30 +84,34 @@ export default function VillageIntelligence() {
   }
 
   const columns = [
-    { key: 'village_id', label: 'ID', sortKey: 'village_id' },
-    { key: 'village_name', label: 'Village', sortKey: 'village_name' },
-    { key: 'district', label: 'District' },
+    { key: 'village_id', label: t('villages.colId'), sortKey: 'village_id' },
+    { key: 'village_name', label: t('villages.colVillage'), sortKey: 'village_name' },
+    { key: 'district', label: t('villages.colDistrict') },
     {
       key: 'paddy_area_ha',
-      label: 'Paddy (ha)',
+      label: t('villages.colPaddyHa'),
       sortKey: 'paddy_area_ha',
       render: (r) => <span className="tabular-nums">{formatNumber(r.paddy_area_ha, 1)}</span>,
     },
     {
       key: 'expected_harvest_date',
-      label: 'Harvest',
+      label: t('villages.colHarvest'),
       sortKey: 'expected_harvest_date',
       render: (r) => formatDate(r.expected_harvest_date),
     },
     {
       key: 'expected_straw_tonnes',
-      label: 'Straw (t)',
+      label: t('villages.colStrawT'),
       sortKey: 'expected_straw_tonnes',
-      render: (r) => <span className="tabular-nums text-[var(--accent-green)] font-semibold">{formatNumber(r.expected_straw_tonnes, 1)}</span>,
+      render: (r) => (
+        <span className="tabular-nums text-[var(--accent-green)] font-semibold">
+          {formatNumber(r.expected_straw_tonnes, 1)}
+        </span>
+      ),
     },
     {
       key: 'harvest_status',
-      label: 'Status',
+      label: t('villages.colStatus'),
       render: (r) => <StatusChip status={r.harvest_status} />,
     },
   ]
@@ -136,7 +144,7 @@ export default function VillageIntelligence() {
       <div className="glass-panel px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
           <label htmlFor="village-select" className="text-xs font-medium text-[var(--text-muted)] shrink-0">
-            Selected Village:
+            {t('villages.selectedVillage')}
           </label>
           <select
             id="village-select"
@@ -154,13 +162,13 @@ export default function VillageIntelligence() {
             <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
             <input
               type="search"
-              aria-label="Filter villages"
+              aria-label={t('villages.filterAria')}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
                 setPage(0)
               }}
-              placeholder="Filter villages..."
+              placeholder={t('villages.filterPlaceholder')}
               className="w-full h-8 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] pl-8 pr-2.5 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-green)] focus:outline-none"
             />
           </div>
@@ -170,7 +178,7 @@ export default function VillageIntelligence() {
           {activeRow?.harvest_status && <StatusChip status={activeRow.harvest_status} />}
           {(fc?.straw?.paddy_area_ha != null || activeRow?.paddy_area_ha != null) && (
             <span className="text-sm font-bold tabular-nums text-white">
-              {formatNumber(fc?.straw?.paddy_area_ha ?? activeRow?.paddy_area_ha, 1)} ha
+              {formatNumber(fc?.straw?.paddy_area_ha ?? activeRow?.paddy_area_ha, 1)} {t('common.haUnit')}
             </span>
           )}
           <DataSourceBadge source={fc?.data_source || 'model'} />
@@ -179,28 +187,28 @@ export default function VillageIntelligence() {
 
       {/* Row 1: 6-col Forecast + 6-col Sentinel-2 NDVI & Weather Series */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-        {/* Left: Harvest & Straw Forecast (Predict) */}
         <div className="lg:col-span-6 glass-panel p-4 flex flex-col justify-between gap-3">
           {!activeId ? (
-            <EmptyState title="Select a village" />
+            <EmptyState title={t('villages.selectVillageEmpty')} />
           ) : forecastQ.isLoading ? (
             <Skeleton className="h-60" />
           ) : fc ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-baseline gap-1.5">
-                  <h2 className="text-sm font-bold text-[var(--text-primary)]">Harvest &amp; Straw Forecast</h2>
-                  <span className="text-xs text-[var(--text-muted)]">(Predict)</span>
+                  <h2 className="text-sm font-bold text-[var(--text-primary)]">{t('villages.forecastTitle')}</h2>
+                  <span className="text-xs text-[var(--text-muted)]">({t('villages.predictHint')})</span>
                 </div>
                 <ConfidenceBadge tag={fc.confidence.tag} reasons={fc.confidence.reasons} />
               </div>
 
               <div className="text-xs space-y-1">
-                <div className="text-[var(--text-muted)] font-medium">Reasons:</div>
+                <div className="text-[var(--text-muted)] font-medium">{t('villages.reasonsLabel')}</div>
                 <ul className="list-disc pl-4 space-y-0.5 text-[var(--text-secondary)]">
                   {(fc.confidence.reasons && fc.confidence.reasons.length > 0
                     ? fc.confidence.reasons
-                    : [`Model ${fc.model_version} · Satellite NDVI & ERA5 features`]).map((reason, idx) => (
+                    : [t('villages.defaultReason', { version: fc.model_version })]
+                  ).map((reason, idx) => (
                     <li key={idx}>{reason}</li>
                   ))}
                 </ul>
@@ -208,33 +216,38 @@ export default function VillageIntelligence() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-subtle)] px-3.5 py-3 text-center">
-                  <div className="text-[11px] text-[var(--text-muted)]">Expected Harvest:</div>
+                  <div className="text-[11px] text-[var(--text-muted)]">{t('villages.expectedHarvestLabel')}</div>
                   <div className="text-lg font-extrabold text-white mt-0.5">{formatDate(fc.harvest.expected_date)}</div>
                   <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                    (Window: {formatDate(fc.harvest.earliest_date)} – {formatDate(fc.harvest.latest_date)})
+                    ({t('villages.windowLabel', {
+                      start: formatDate(fc.harvest.earliest_date),
+                      end: formatDate(fc.harvest.latest_date),
+                    })})
                   </div>
                 </div>
 
                 <div className="rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-subtle)] px-3.5 py-3 text-center">
-                  <div className="text-[11px] text-[var(--text-muted)]">Expected Straw:</div>
+                  <div className="text-[11px] text-[var(--text-muted)]">{t('villages.expectedStrawLabel')}</div>
                   <div className="text-lg font-extrabold text-white tabular-nums mt-0.5">
-                    {formatTonnes(fc.straw.expected_tonnes)} (Est.)
+                    {formatTonnes(fc.straw.expected_tonnes)} {t('common.estShort')}
                   </div>
                   <div className="text-[11px] text-[var(--text-muted)] tabular-nums mt-0.5">
-                    (Low: {formatNumber(fc.straw.low_tonnes, 0)} t | High: {formatNumber(fc.straw.high_tonnes, 0)} t)
+                    ({t('villages.rangeLowHigh', {
+                      low: formatNumber(fc.straw.low_tonnes, 0),
+                      high: formatNumber(fc.straw.high_tonnes, 0),
+                    })})
                   </div>
                 </div>
               </div>
             </>
           ) : (
-            <EmptyState title="No forecast stored for this village" />
+            <EmptyState title={t('villages.noForecastEmpty')} />
           )}
         </div>
 
-        {/* Right: Sentinel-2 NDVI & Weather Series */}
         <div className="lg:col-span-6 glass-panel p-4 flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-[var(--text-primary)]">Sentinel-2 NDVI &amp; Weather Series</h2>
+            <h2 className="text-sm font-bold text-[var(--text-primary)]">{t('villages.ndviWeatherTitle')}</h2>
             <DataSourceBadge source="satellite" />
           </div>
 
@@ -249,7 +262,7 @@ export default function VillageIntelligence() {
               }`}
             >
               <span className="h-2 w-2 rounded-full bg-[var(--accent-green)]" />
-              <span>NDVI Trajectory</span>
+              <span>{t('villages.ndviTab')}</span>
             </button>
             <button
               type="button"
@@ -261,7 +274,7 @@ export default function VillageIntelligence() {
               }`}
             >
               <span className="h-2 w-2 rounded-full bg-[var(--accent-blue)]" />
-              <span>ERA5 Rain / Temp</span>
+              <span>{t('villages.weatherTab')}</span>
             </button>
           </div>
 
@@ -270,7 +283,7 @@ export default function VillageIntelligence() {
               ndviQ.isLoading ? (
                 <Skeleton className="h-full" />
               ) : ndviData.length === 0 ? (
-                <EmptyState title="No NDVI observations" />
+                <EmptyState title={t('villages.noNdvi')} />
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={ndviData}>
@@ -281,10 +294,10 @@ export default function VillageIntelligence() {
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="#1E372B" vertical={false} />
-                    <XAxis dataKey="date" tick={{ fill: '#8FA699', fontSize: 10 }} axisLine={false} tickLine={false} />
-                    <YAxis domain={[0, 1]} tick={{ fill: '#8FA699', fontSize: 10 }} axisLine={false} tickLine={false} width={30} />
+                    <XAxis dataKey="date" tick={{ fill: '#88A294', fontSize: 10 }} axisLine={false} tickLine={false} />
+                    <YAxis domain={[0, 1]} tick={{ fill: '#88A294', fontSize: 10 }} axisLine={false} tickLine={false} width={30} />
                     <Tooltip
-                      contentStyle={{ backgroundColor: '#101C17', borderColor: '#1E372B', borderRadius: 10, fontSize: 12 }}
+                      contentStyle={{ backgroundColor: '#101C17', borderColor: '#1C3629', borderRadius: 10, fontSize: 12 }}
                     />
                     {fc?.harvest?.earliest_date && fc?.harvest?.latest_date && (
                       <ReferenceArea
@@ -297,7 +310,7 @@ export default function VillageIntelligence() {
                     <Area
                       type="monotone"
                       dataKey="ndvi_mean"
-                      name="Mean NDVI"
+                      name={t('villages.meanNdvi')}
                       stroke="#22C55E"
                       strokeWidth={2.4}
                       fill="url(#ndviFill)"
@@ -309,18 +322,18 @@ export default function VillageIntelligence() {
             ) : weatherQ.isLoading ? (
               <Skeleton className="h-full" />
             ) : recentWeather.length === 0 ? (
-              <EmptyState title="No weather observations" />
+              <EmptyState title={t('villages.noWeather')} />
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={recentWeather}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#1E372B" vertical={false} />
-                  <XAxis dataKey="obs_date" tick={{ fill: '#8FA699', fontSize: 10 }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fill: '#8FA699', fontSize: 10 }} axisLine={false} tickLine={false} width={30} />
+                  <XAxis dataKey="obs_date" tick={{ fill: '#88A294', fontSize: 10 }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fill: '#88A294', fontSize: 10 }} axisLine={false} tickLine={false} width={30} />
                   <Tooltip
-                    contentStyle={{ backgroundColor: '#101C17', borderColor: '#1E372B', borderRadius: 10, fontSize: 12 }}
+                    contentStyle={{ backgroundColor: '#101C17', borderColor: '#1C3629', borderRadius: 10, fontSize: 12 }}
                   />
-                  <Line type="monotone" dataKey="temp_max_c" name="Max °C" stroke="#FF8A1F" strokeWidth={2} dot={false} />
-                  <Line type="monotone" dataKey="temp_min_c" name="Min °C" stroke="#38BDF8" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="temp_max_c" name={t('villages.maxTemp')} stroke="#FF8A1F" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="temp_min_c" name={t('villages.minTemp')} stroke="#38BDF8" strokeWidth={2} dot={false} />
                 </LineChart>
               </ResponsiveContainer>
             )}
@@ -332,7 +345,7 @@ export default function VillageIntelligence() {
       <div className="glass-panel p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-[var(--text-muted)]">Harvest Status:</span>
+            <span className="text-xs font-semibold text-[var(--text-muted)]">{t('villages.harvestStatusFilter')}</span>
             {['', 'GROWING', 'READY_SOON', 'HARVESTED'].map((st) => (
               <button
                 key={st || 'ALL'}
@@ -347,20 +360,20 @@ export default function VillageIntelligence() {
                     : 'bg-[var(--bg-subcard)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-white'
                 }`}
               >
-                {st || 'All'}
+                {st ? enumLabel('status', st) : t('common.all')}
               </button>
             ))}
           </div>
 
           <div className="flex items-center gap-3">
             <span className="text-xs text-[var(--text-muted)] tabular-nums">
-              Showing {rows.length} rows (Page {page + 1})
+              {t('villages.showingRows', { count: rows.length, page: page + 1 })}
             </span>
             <Link
-              to="/officer/economics"
+              to="/officer/decisions"
               className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-green)] hover:underline"
             >
-              <span>Economic Decisions</span>
+              <span>{t('villages.economicDecisionsLink')}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -369,10 +382,10 @@ export default function VillageIntelligence() {
         {listQ.isLoading ? (
           <Skeleton className="h-64" />
         ) : rows.length === 0 ? (
-          <EmptyState title="No villages match your filters" />
+          <EmptyState title={t('villages.noVillagesMatch')} />
         ) : (
           <DataTable
-            caption="Village directory"
+            caption={t('villages.tableCaption')}
             columns={columns}
             rows={rows}
             rowKey={(r) => r.village_id}
@@ -392,7 +405,7 @@ export default function VillageIntelligence() {
             className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subcard)] px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
-            <span>Previous</span>
+            <span>{t('common.previous')}</span>
           </button>
           <button
             type="button"
@@ -400,7 +413,7 @@ export default function VillageIntelligence() {
             onClick={() => setPage((p) => p + 1)}
             className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subcard)] px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
           >
-            <span>Next</span>
+            <span>{t('common.next')}</span>
             <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>

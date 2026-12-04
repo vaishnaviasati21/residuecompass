@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Map as MapLibreMap } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { Minus, Plus, RotateCcw } from 'lucide-react'
+import { useEnumLabel } from '../../lib/enums.js'
 
 const ESRI_STYLE = {
   version: 8,
@@ -35,6 +37,8 @@ export function SatelliteMap({
   heightClass = 'h-[360px]',
   legend = [],
 }) {
+  const { t } = useTranslation()
+  const enumLabel = useEnumLabel()
   const containerRef = useRef(null)
   const mapRef = useRef(null)
   const [hoverInfo, setHoverInfo] = useState(null)
@@ -182,13 +186,14 @@ export function SatelliteMap({
 
   return (
     <div className={`relative w-full ${heightClass} rounded-xl overflow-hidden border border-[#1F3A2D] bg-[#0B1411]`}>
-      <div ref={containerRef} className="h-full w-full" aria-label="Satellite map" />
+      <div ref={containerRef} className="h-full w-full" aria-label={t('map.ariaLabel')} />
 
       {/* Zoom controls */}
       <div className="absolute left-3 bottom-8 z-10 flex flex-col gap-1">
         <button
           type="button"
-          aria-label="Zoom in"
+          aria-label={t('map.zoomIn')}
+          title={t('map.zoomIn')}
           onClick={() => mapRef.current?.zoomIn()}
           className="h-8 w-8 rounded-lg bg-[#101C17]/90 border border-[#1F3A2D] text-[#E6F2EA] flex items-center justify-center hover:bg-[#162920]"
         >
@@ -196,7 +201,8 @@ export function SatelliteMap({
         </button>
         <button
           type="button"
-          aria-label="Zoom out"
+          aria-label={t('map.zoomOut')}
+          title={t('map.zoomOut')}
           onClick={() => mapRef.current?.zoomOut()}
           className="h-8 w-8 rounded-lg bg-[#101C17]/90 border border-[#1F3A2D] text-[#E6F2EA] flex items-center justify-center hover:bg-[#162920]"
         >
@@ -204,7 +210,8 @@ export function SatelliteMap({
         </button>
         <button
           type="button"
-          aria-label="Reset map view"
+          aria-label={t('map.resetView')}
+          title={t('map.resetView')}
           onClick={() => mapRef.current?.flyTo({ center, zoom })}
           className="h-8 w-8 rounded-lg bg-[#101C17]/90 border border-[#1F3A2D] text-[#E6F2EA] flex items-center justify-center hover:bg-[#162920]"
         >
@@ -221,9 +228,10 @@ export function SatelliteMap({
           </div>
           <div className="mt-1 flex items-center gap-3 text-[11px] tabular-nums">
             <span className="text-[#22C55E]">
-              Straw: {hoverInfo.expected_straw_tonnes != null ? `${Number(hoverInfo.expected_straw_tonnes).toFixed(1)} t` : '—'}
+              {t('map.strawLabel')}{' '}
+              {hoverInfo.expected_straw_tonnes != null ? `${Number(hoverInfo.expected_straw_tonnes).toFixed(1)} ${t('common.tonnesUnit')}` : '—'}
             </span>
-            <span className="text-[#F5B301]">{hoverInfo.harvest_status}</span>
+            <span className="text-[#F5B301]">{enumLabel('status', hoverInfo.harvest_status)}</span>
           </div>
         </div>
       )}

@@ -1,204 +1,43 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
+import en from './locales/en.json'
+import hi from './locales/hi.json'
+import pa from './locales/pa.json'
 
-const resources = {
-  en: {
-    translation: {
-      brand: 'SUNEHRI',
-      tagline: 'AI-Powered Agricultural Sustainability & Crop-Residue Management',
-      pilot_scope: 'Punjab Pilot · Sangrur & Tarn Taran (1,078 villages)',
-      roles: { officer: 'Officer', farmer: 'Farmer', buyer: 'Buyer' },
-      login: {
-        email_or_phone: 'Email or Phone',
-        email_placeholder: 'Enter email or phone',
-        password: 'Password',
-        password_placeholder: 'Enter password',
-        submit: 'Log In',
-        signing_in: 'Signing in...',
-        otp_toggle: 'Sign in with OTP',
-        back_to_password: 'Back to password login',
-        phone_label: 'Registered Phone Number',
-        phone_placeholder: '+919876543210',
-        send_otp: 'Send OTP',
-        otp_label: '6-Digit Verification Code',
-        otp_hint: 'Enter the 6-digit code sent to your phone.',
-        verify_otp: 'Verify & Log In',
-        otp_sent_to: 'OTP dispatched to {{phone}}',
-        api_online: 'API Online',
-        api_offline: 'API Unreachable',
-        live_mode: 'Live',
-        demo_mode: 'Demo',
-      },
-      nav: {
-        dashboard: 'Dashboard',
-        villages: 'Villages',
-        predictions: 'Predictions',
-        economics: 'Economics',
-        matches: 'Matches',
-        burns: 'Burn Alerts',
-        notifications: 'Notifications',
-        operations: 'Operations',
-        provenance: 'Provenance',
-        farmer_home: 'My Village',
-        buyer_portal: 'My Pickups',
-        logout: 'Log Out',
-      },
-      common: {
-        search: 'Search village or ID...',
-        district: 'District',
-        all_districts: 'All Districts',
-        season: 'Kharif 2025',
-        confidence: 'Confidence',
-        all_confidence: 'All Confidence',
-        loading: 'Loading...',
-        empty: 'No records found.',
-        retry: 'Retry',
-        sample_data: 'Sample data',
-        simulated: 'Simulated',
-        model_estimate: 'Satellite/ML Estimate',
-        satellite: 'Satellite',
-        confirm: 'Confirm',
-        cancel: 'Cancel',
-        save: 'Save',
-      },
-    },
-  },
-  hi: {
-    translation: {
-      brand: 'सुनेहरी (SUNEHRI)',
-      tagline: 'एआई और सैटेलाइट आधारित फसल अवशेष प्रबंधन',
-      pilot_scope: 'पंजाब पायलट · संगरूर और तरनतारन (1,078 गाँव)',
-      roles: { officer: 'अधिकारी', farmer: 'किसान', buyer: 'खरीदार' },
-      login: {
-        email_or_phone: 'ईमेल या फ़ोन',
-        email_placeholder: 'ईमेल या फ़ोन दर्ज करें',
-        password: 'पासवर्ड',
-        password_placeholder: 'पासवर्ड दर्ज करें',
-        submit: 'लॉग इन करें',
-        signing_in: 'लॉग इन हो रहा है...',
-        otp_toggle: 'OTP से साइन इन करें',
-        back_to_password: 'पासवर्ड लॉग इन पर वापस जाएं',
-        phone_label: 'पंजीकृत फ़ोन नंबर',
-        phone_placeholder: '+919876543210',
-        send_otp: 'OTP भेजें',
-        otp_label: '6-अंकीय सत्यापन कोड',
-        otp_hint: 'अपने फ़ोन पर भेजा गया 6-अंकीय कोड दर्ज करें।',
-        verify_otp: 'सत्यापित करें और लॉग इन करें',
-        otp_sent_to: '{{phone}} पर OTP भेजा गया',
-        api_online: 'API सक्रिय',
-        api_offline: 'API उपलब्ध नहीं',
-        live_mode: 'लाइव',
-        demo_mode: 'डेमो',
-      },
-      nav: {
-        dashboard: 'डैशबोर्ड',
-        villages: 'गाँव निर्देशिका',
-        predictions: 'पूर्वानुमान',
-        economics: 'अर्थशास्त्र',
-        matches: 'मिलान संचालन',
-        burns: 'आग चेतावनी',
-        notifications: 'सूचनाएं',
-        operations: 'संचालन',
-        provenance: 'डेटा स्रोत',
-        farmer_home: 'मेरा गाँव',
-        buyer_portal: 'मेरे पिकअप',
-        logout: 'लॉग आउट',
-      },
-      common: {
-        search: 'गाँव या आईडी खोजें...',
-        district: 'ज़िला',
-        all_districts: 'सभी ज़िले',
-        season: 'खरीफ 2025',
-        confidence: 'विश्वसनीयता',
-        all_confidence: 'सभी स्तर',
-        loading: 'लोड हो रहा है...',
-        empty: 'कोई रिकॉर्ड नहीं मिला।',
-        retry: 'पुनः प्रयास करें',
-        sample_data: 'नमूना डेटा',
-        simulated: 'सिमुलेटेड',
-        model_estimate: 'सैटेलाइट/ML अनुमान',
-        satellite: 'सैटेलाइट',
-        confirm: 'पुष्टि करें',
-        cancel: 'रद्द करें',
-        save: 'सहेजें',
-      },
-    },
-  },
-  pa: {
-    translation: {
-      brand: 'ਸੁਨੇਹਰੀ (SUNEHRI)',
-      tagline: 'ਏਆਈ ਅਤੇ ਸੈਟੇਲਾਈਟ ਅਧਾਰਿਤ ਪਰਾਲੀ ਪ੍ਰਬੰਧਨ',
-      pilot_scope: 'ਪੰਜਾਬ ਪਾਇਲਟ · ਸੰਗਰੂਰ ਅਤੇ ਤਰਨਤਾਰਨ (1,078 ਪਿੰਡ)',
-      roles: { officer: 'ਅਧਿਕਾਰੀ', farmer: 'ਕਿਸਾਨ', buyer: 'ਖਰੀਦਦਾਰ' },
-      login: {
-        email_or_phone: 'ਈਮੇਲ ਜਾਂ ਫ਼ੋਨ',
-        email_placeholder: 'ਈਮੇਲ ਜਾਂ ਫ਼ੋਨ ਦਰਜ ਕਰੋ',
-        password: 'ਪਾਸਵਰਡ',
-        password_placeholder: 'ਪਾਸਵਰਡ ਦਰਜ ਕਰੋ',
-        submit: 'ਲੌਗ ਇਨ ਕਰੋ',
-        signing_in: 'ਲੌਗ ਇਨ ਹੋ ਰਿਹਾ ਹੈ...',
-        otp_toggle: 'OTP ਨਾਲ ਸਾਈਨ ਇਨ ਕਰੋ',
-        back_to_password: 'ਪਾਸਵਰਡ ਲੌਗ ਇਨ ਤੇ ਵਾਪਸ ਜਾਓ',
-        phone_label: 'ਰਜਿਸਟਰਡ ਫ਼ੋਨ ਨੰਬਰ',
-        phone_placeholder: '+919876543210',
-        send_otp: 'OTP ਭੇਜੋ',
-        otp_label: '6-ਅੰਕਾਂ ਦਾ ਕੋਡ',
-        otp_hint: 'ਆਪਣੇ ਫ਼ੋਨ ਤੇ ਭੇਜਿਆ 6-ਅੰਕਾਂ ਦਾ ਕੋਡ ਦਰਜ ਕਰੋ।',
-        verify_otp: 'ਪੁਸ਼ਟੀ ਕਰੋ ਅਤੇ ਲੌਗ ਇਨ ਕਰੋ',
-        otp_sent_to: '{{phone}} ਤੇ OTP ਭੇਜਿਆ ਗਿਆ',
-        api_online: 'API ਚਾਲੂ ਹੈ',
-        api_offline: 'API ਉਪਲਬਧ ਨਹੀਂ',
-        live_mode: 'ਲਾਈਵ',
-        demo_mode: 'ਡੈਮੋ',
-      },
-      nav: {
-        dashboard: 'ਡੈਸ਼ਬੋਰਡ',
-        villages: 'ਪਿੰਡ ਸੂਚੀ',
-        predictions: 'ਭਵਿੱਖਬਾਣੀ',
-        economics: 'ਅਰਥਸ਼ਾਸਤਰ',
-        matches: 'ਮੇਲ ਪ੍ਰਬੰਧਨ',
-        burns: 'ਅੱਗ ਚੇਤਾਵਨੀ',
-        notifications: 'ਸੂਚਨਾਵਾਂ',
-        operations: 'ਕਾਰਵਾਈਆਂ',
-        provenance: 'ਡੇਟਾ ਸਰੋਤ',
-        farmer_home: 'ਮੇਰਾ ਪਿੰਡ',
-        buyer_portal: 'ਮੇਰੇ ਪਿਕਅੱਪ',
-        logout: 'ਲੌਗ ਆਉਟ',
-      },
-      common: {
-        search: 'ਪਿੰਡ ਜਾਂ ਆਈਡੀ ਖੋਜੋ...',
-        district: 'ਜ਼ਿਲ੍ਹਾ',
-        all_districts: 'ਸਾਰੇ ਜ਼ਿਲ੍ਹੇ',
-        season: 'ਖਰੀਫ 2025',
-        confidence: 'ਭਰੋਸੇਯੋਗਤਾ',
-        all_confidence: 'ਸਾਰੇ ਪੱਧਰ',
-        loading: 'ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ...',
-        empty: 'ਕੋਈ ਰਿਕਾਰਡ ਨਹੀਂ ਮਿਲਿਆ।',
-        retry: 'ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ',
-        sample_data: 'ਨਮੂਨਾ ਡੇਟਾ',
-        simulated: 'ਸਿਮੂਲੇਟਡ',
-        model_estimate: 'ਸੈਟੇਲਾਈਟ/ML ਅੰਦਾਜ਼ਾ',
-        satellite: 'ਸੈਟੇਲਾਈਟ',
-        confirm: 'ਪੁਸ਼ਟੀ ਕਰੋ',
-        cancel: 'ਰੱਦ ਕਰੋ',
-        save: 'ਸੁਰੱਖਿਅਤ ਕਰੋ',
-      },
-    },
-  },
+const STORAGE_KEY = 'sunehri_lang'
+const SUPPORTED = ['en', 'hi', 'pa']
+
+const saved = typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null
+const initialLng = SUPPORTED.includes(saved) ? saved : 'en'
+
+if (typeof document !== 'undefined') {
+  document.documentElement.lang = initialLng
 }
 
-const savedLang = typeof window !== 'undefined' ? localStorage.getItem('sunehri_lang') || 'en' : 'en'
+i18n.on('languageChanged', (lng) => {
+  const norm = SUPPORTED.includes(lng) ? lng : 'en'
+  if (typeof window !== 'undefined') {
+    localStorage.setItem(STORAGE_KEY, norm)
+  }
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = norm
+  }
+})
 
 i18n.use(initReactI18next).init({
-  resources,
-  lng: savedLang,
+  resources: {
+    en: { translation: en },
+    hi: { translation: hi },
+    pa: { translation: pa },
+  },
+  lng: initialLng,
   fallbackLng: 'en',
   interpolation: { escapeValue: false },
 })
 
-export function setLanguage(lang) {
-  i18n.changeLanguage(lang)
-  localStorage.setItem('sunehri_lang', lang)
+export const setLanguage = (lng) => {
+  const norm = SUPPORTED.includes(lng) ? lng : 'en'
+  return i18n.changeLanguage(norm)
 }
 
 export default i18n

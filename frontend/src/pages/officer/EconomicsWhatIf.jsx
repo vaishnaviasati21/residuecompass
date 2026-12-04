@@ -1,32 +1,36 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ArrowRight, RotateCcw } from 'lucide-react'
 import { SunehriShell } from '../../components/layout/SunehriShell.jsx'
 import { ConfidenceBadge, DataSourceBadge } from '../../components/ui/Badges.jsx'
 import { EmptyState, ErrorBanner, Skeleton } from '../../components/ui/Feedback.jsx'
 import { api } from '../../lib/api.js'
+import { useEnumLabel } from '../../lib/enums.js'
 import { formatINR } from '../../lib/format.js'
 
-const BOUNDS = [
-  { key: 'fertilizer_value_per_tonne', label: 'Fertilizer Value', unit: '/t', min: 0, max: 5000, step: 20, prefix: '₹' },
-  { key: 'baling_cost_per_tonne', label: 'Baling Cost', unit: '/t', min: 0, max: 2000, step: 25, prefix: '₹' },
-  { key: 'distance_km', label: 'Distance to Buyer', unit: ' km', min: 0, max: 500, step: 1, prefix: '' },
-  { key: 'transport_cost_per_tonne_per_km', label: 'Transport Rate', unit: '/t/km', min: 0, max: 100, step: 0.5, prefix: '₹' },
-  { key: 'diesel_price_per_litre', label: 'Diesel Price', unit: '/L', min: 50, max: 200, step: 1, prefix: '₹' },
-]
-
-const OPTION_META = [
-  { key: 'keep', title: 'Keep (Mulch)', gainLabel: 'Gain', costLabel: 'Cost' },
-  { key: 'sell', title: 'Sell', gainLabel: 'Offered', costLabel: 'Baling+Transport' },
-  { key: 'feed', title: 'Feed (Fodder)', gainLabel: 'Price', costLabel: 'Handling' },
-]
-
 export default function EconomicsWhatIf() {
+  const { t } = useTranslation()
+  const enumLabel = useEnumLabel()
   const [selectedId, setSelectedId] = useState('')
   const [overrideSliders, setOverrideSliders] = useState(null)
   const [simResult, setSimResult] = useState(null)
   const debounceRef = useRef(null)
+
+  const BOUNDS = [
+    { key: 'fertilizer_value_per_tonne', label: t('decisions.fertilizerValue'), unit: t('common.perTonne'), min: 0, max: 5000, step: 20, prefix: '₹' },
+    { key: 'baling_cost_per_tonne', label: t('decisions.balingCost'), unit: t('common.perTonne'), min: 0, max: 2000, step: 25, prefix: '₹' },
+    { key: 'distance_km', label: t('decisions.distanceToBuyer'), unit: ` ${t('common.kmUnit')}`, min: 0, max: 500, step: 1, prefix: '' },
+    { key: 'transport_cost_per_tonne_per_km', label: t('decisions.transportRate'), unit: `${t('common.perTonne')}/${t('common.kmUnit')}`, min: 0, max: 100, step: 0.5, prefix: '₹' },
+    { key: 'diesel_price_per_litre', label: t('decisions.dieselPrice'), unit: '/L', min: 50, max: 200, step: 1, prefix: '₹' },
+  ]
+
+  const OPTION_META = [
+    { key: 'keep', title: enumLabel('decisionOption', 'keep'), gainLabel: t('decisions.gainLabel'), costLabel: t('decisions.costLabel') },
+    { key: 'sell', title: enumLabel('decisionOption', 'sell'), gainLabel: t('decisions.offeredLabel'), costLabel: t('decisions.balingTransportLabel') },
+    { key: 'feed', title: enumLabel('decisionOption', 'feed'), gainLabel: t('decisions.priceLabel'), costLabel: t('decisions.handlingLabel') },
+  ]
 
   const villagesQ = useQuery({
     queryKey: ['econ-villages'],
@@ -66,7 +70,7 @@ export default function EconomicsWhatIf() {
   const current = simResult || decisionQ.data
   const chartData = current
     ? ['keep', 'sell', 'feed'].map((k) => ({
-        option: k.toUpperCase(),
+        option: enumLabel('decisionOption', k),
         gain: current.per_tonne_inr[k].gain,
         cost: current.per_tonne_inr[k].cost,
         net: current.per_tonne_inr[k].net,
@@ -84,7 +88,7 @@ export default function EconomicsWhatIf() {
       <div className="glass-panel px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <label htmlFor="econ-village" className="text-xs font-medium text-[var(--text-muted)]">
-            Selected Village:
+            {t('villages.selectedVillage')}
           </label>
           <select
             id="econ-village"
@@ -112,7 +116,7 @@ export default function EconomicsWhatIf() {
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-white"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            <span>Reset Baseline</span>
+            <span>{t('decisions.resetBaseline')}</span>
           </button>
         </div>
       </div>
@@ -124,7 +128,7 @@ export default function EconomicsWhatIf() {
       {decisionQ.isLoading ? (
         <Skeleton className="h-80" />
       ) : !current ? (
-        <EmptyState title="No economic decision available for this village" />
+        <EmptyState title={t('decisions.noDecisionEmpty')} />
       ) : (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
@@ -132,8 +136,8 @@ export default function EconomicsWhatIf() {
             <div className="lg:col-span-6 glass-panel p-4 flex flex-col justify-between gap-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-baseline gap-1.5">
-                  <h2 className="text-sm font-bold text-[var(--text-primary)]">Economic Decision Comparison</h2>
-                  <span className="text-xs text-[var(--text-muted)]">(Decide)</span>
+                  <h2 className="text-sm font-bold text-[var(--text-primary)]">{t('decisions.comparisonTitle')}</h2>
+                  <span className="text-xs text-[var(--text-muted)]">({t('decisions.decideHint')})</span>
                 </div>
                 <ArrowRight className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
               </div>
@@ -155,26 +159,26 @@ export default function EconomicsWhatIf() {
                       <div className="space-y-1">
                         {isBest ? (
                           <span className="inline-block rounded-full bg-[var(--accent-green)] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#07150D]">
-                            BEST OPTION
+                            {t('decisions.bestOption')}
                           </span>
                         ) : (
-                          <div className="text-[10px] text-[var(--text-muted)]">Per-tonne</div>
+                          <div className="text-[10px] text-[var(--text-muted)]">{t('decisions.perTonneLabel')}</div>
                         )}
                         <div className="text-sm font-bold text-white">{opt.title}</div>
                       </div>
 
                       <div className="text-[11px] space-y-0.5 text-[var(--text-secondary)] tabular-nums">
                         <div>
-                          {opt.gainLabel}: {formatINR(row.gain)}/t
+                          {opt.gainLabel}: {formatINR(row.gain)}{t('common.perTonne')}
                         </div>
                         <div>
-                          {opt.costLabel}: {formatINR(row.cost)}/t
+                          {opt.costLabel}: {formatINR(row.cost)}{t('common.perTonne')}
                         </div>
                       </div>
 
                       <div className="pt-1 border-t border-[var(--border-subtle)]/60 text-sm font-extrabold tabular-nums text-[#4ADE80]">
-                        Net {row.net >= 0 ? '+' : ''}
-                        {formatINR(row.net)}/t
+                        {t('decisions.netLabel')} {row.net >= 0 ? '+' : ''}
+                        {formatINR(row.net)}{t('common.perTonne')}
                       </div>
                     </div>
                   )
@@ -182,15 +186,15 @@ export default function EconomicsWhatIf() {
               </div>
 
               <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] px-3.5 py-2 text-xs text-center text-[var(--text-secondary)] tabular-nums">
-                Break-Even Price:{' '}
+                {t('decisions.breakEvenPrice')}{' '}
                 <span className="font-bold text-[var(--accent-amber)]">
-                  {formatINR(current.break_even_price_per_tonne_inr)}/t
+                  {formatINR(current.break_even_price_per_tonne_inr)}{t('common.perTonne')}
                 </span>
-                {' | '}Recommended Band:{' '}
+                {' | '}{t('decisions.recommendedBand')}{' '}
                 <span className="font-bold text-[var(--accent-amber)]">
-                  {formatINR(current.price_range_inr.low)} – {formatINR(current.price_range_inr.high)}/t
+                  {formatINR(current.price_range_inr.low)} – {formatINR(current.price_range_inr.high)}{t('common.perTonne')}
                 </span>{' '}
-                <span className="text-[var(--text-muted)]">(Assumption)</span>
+                <span className="text-[var(--text-muted)]">{t('decisions.assumptionNote')}</span>
               </div>
             </div>
 
@@ -198,7 +202,7 @@ export default function EconomicsWhatIf() {
             <div className="lg:col-span-6 glass-panel p-4 flex flex-col justify-between gap-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-baseline gap-1.5">
-                  <h2 className="text-sm font-bold text-[var(--text-primary)]">What-If Economic Simulator</h2>
+                  <h2 className="text-sm font-bold text-[var(--text-primary)]">{t('decisions.simulatorTitle')}</h2>
                   <span className="text-xs text-[var(--text-muted)]">(POST /decisions/simulate)</span>
                 </div>
                 <ArrowRight className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
@@ -244,14 +248,16 @@ export default function EconomicsWhatIf() {
                   disabled={simMutation.isPending}
                   className="rounded-lg bg-[#22C55E] hover:bg-[#16A34A] px-4 py-2 text-xs font-extrabold text-[#07150D] transition-colors disabled:opacity-60"
                 >
-                  {simMutation.isPending ? 'Recalculating...' : 'Recalculate Decision'}
+                  {simMutation.isPending ? t('decisions.recalculating') : t('decisions.recalculate')}
                 </button>
 
                 <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subcard)] px-3 py-2 text-xs tabular-nums">
-                  Simulated Best:{' '}
+                  {t('decisions.simulatedBest')}{' '}
                   <span className="font-extrabold uppercase text-[#4ADE80]">
-                    {current.best_option} ({current.per_tonne_inr[current.best_option]?.net >= 0 ? '+' : ''}
-                    {formatINR(current.per_tonne_inr[current.best_option]?.net)}/t net)
+                    {enumLabel('decisionOption', current.best_option)} (
+                    {current.per_tonne_inr[current.best_option]?.net >= 0 ? '+' : ''}
+                    {formatINR(current.per_tonne_inr[current.best_option]?.net)}{t('common.perTonne')}{' '}
+                    {t('decisions.netSuffix')})
                   </span>
                 </div>
               </div>
@@ -260,19 +266,19 @@ export default function EconomicsWhatIf() {
 
           {/* Per-tonne comparison chart */}
           <div className="glass-panel p-4 space-y-2">
-            <h3 className="text-sm font-bold text-[var(--text-primary)]">Per-Tonne Economics Comparison (INR/t)</h3>
+            <h3 className="text-sm font-bold text-[var(--text-primary)]">{t('decisions.chartTitle')}</h3>
             <div className="h-48">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#1E372B" vertical={false} />
-                  <XAxis dataKey="option" tick={{ fill: '#8FA699', fontSize: 11 }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fill: '#8FA699', fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <XAxis dataKey="option" tick={{ fill: '#88A294', fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fill: '#88A294', fontSize: 11 }} axisLine={false} tickLine={false} />
                   <Tooltip
-                    contentStyle={{ backgroundColor: '#101C17', borderColor: '#1E372B', borderRadius: 10, fontSize: 12 }}
+                    contentStyle={{ backgroundColor: '#101C17', borderColor: '#1C3629', borderRadius: 10, fontSize: 12 }}
                   />
-                  <Bar dataKey="gain" name="Gain (₹/t)" fill="#38BDF8" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="cost" name="Cost (₹/t)" fill="#FF8A1F" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="net" name="Net (₹/t)" fill="#22C55E" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="gain" name={t('decisions.chartGain')} fill="#38BDF8" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="cost" name={t('decisions.chartCost')} fill="#FF8A1F" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="net" name={t('decisions.chartNet')} fill="#22C55E" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

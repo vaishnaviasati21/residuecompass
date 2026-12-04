@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { BarChart, Bar, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ArrowRight, CheckCircle2, Flame, Handshake, Layers, Scale, ShieldCheck, Sprout } from 'lucide-react'
 import heroBg from '../../assets/hero.png'
@@ -10,9 +11,12 @@ import { ConfidenceBadge, DataSourceBadge, StatusChip } from '../../components/u
 import { ErrorBanner, Skeleton } from '../../components/ui/Feedback.jsx'
 import { Card, KpiCard, RadialGauge } from '../../components/ui/Primitives.jsx'
 import { api } from '../../lib/api.js'
+import { useEnumLabel } from '../../lib/enums.js'
 import { formatINR, formatNumber, formatTonnes } from '../../lib/format.js'
 
 export default function CommandCenter() {
+  const { t } = useTranslation()
+  const enumLabel = useEnumLabel()
   const [district, setDistrict] = useState('')
   const [search, setSearch] = useState('')
   const [selectedFeature, setSelectedFeature] = useState(null)
@@ -66,7 +70,7 @@ export default function CommandCenter() {
       onSearchChange={setSearch}
       districtFilter={district}
       onDistrictChange={setDistrict}
-      provenanceLabel="Provenance: Model / Satellite"
+      provenanceKey="topbar.provenanceModel"
     >
       {summaryQ.error && <ErrorBanner error={summaryQ.error} onRetry={summaryQ.refetch} />}
 
@@ -76,10 +80,12 @@ export default function CommandCenter() {
           icon={Sprout}
           tone="green"
           value={summary ? formatTonnes(summary.tonnes_expected) : <Skeleton className="h-7 w-20" />}
-          label="Expected Straw (Est.)"
+          label={t('dashboard.expectedStrawEst')}
           badge={
             <span className="inline-block rounded-full bg-[#163D27] border border-[#22C55E]/30 px-2 py-0.5 text-[10px] font-semibold text-[#4ADE80]">
-              {summary ? `${formatNumber(summary.villages_monitored)} Villages` : 'Pilot'}
+              {summary
+                ? t('dashboard.villagesBadge', { count: formatNumber(summary.villages_monitored) })
+                : t('dashboard.pilotBadge')}
             </span>
           }
         />
@@ -88,10 +94,10 @@ export default function CommandCenter() {
           icon={Flame}
           tone="orange"
           value={summary ? formatNumber(summary.high_risk_count) : <Skeleton className="h-7 w-16" />}
-          label="Active Fire Villages"
+          label={t('dashboard.activeFireVillages')}
           badge={
             <span className="inline-block rounded-full bg-[#3A2510] border border-[#FF8A1F]/35 px-2 py-0.5 text-[10px] font-semibold text-[#FBBF24]">
-              FIRMS + dNBR ({burnSum ? formatNumber(burnSum.total_events) : '—'})
+              {t('dashboard.firmsDnbr', { count: burnSum ? formatNumber(burnSum.total_events) : '—' })}
             </span>
           }
         />
@@ -100,10 +106,10 @@ export default function CommandCenter() {
           icon={Handshake}
           tone="blue"
           value={summary ? formatTonnes(summary.tonnes_matched) : <Skeleton className="h-7 w-16" />}
-          label="Matched Tonnes / Active"
+          label={t('dashboard.matchedTonnesActive')}
           badge={
             <span className="inline-block rounded-full bg-[#163D27] border border-[#22C55E]/30 px-2 py-0.5 text-[10px] font-semibold text-[#4ADE80]">
-              {matchSum ? `${matchSum.total_matches} Confirmed` : 'Simulated'}
+              {matchSum ? t('dashboard.confirmedBadge', { count: matchSum.total_matches }) : enumLabel('badges', 'simulated')}
             </span>
           }
         />
@@ -112,8 +118,8 @@ export default function CommandCenter() {
           icon={ShieldCheck}
           tone="green"
           value={summary ? `${burnFreePct}%` : <Skeleton className="h-7 w-16" />}
-          label="Burn-Free Share"
-          footnote="Estimated, not verified"
+          label={t('dashboard.burnFreeShare')}
+          footnote={t('dashboard.estimatedNotVerified')}
         />
       </div>
 
@@ -121,24 +127,24 @@ export default function CommandCenter() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
         <Card
           className="lg:col-span-8"
-          title="Punjab Overview Map — Sangrur & Tarn Taran"
+          title={t('dashboard.overviewMapTitle')}
           right={
             <div className="flex flex-wrap items-center gap-3 text-[11px]">
               <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
-                <span className="h-2 w-2 rounded-full bg-[#38BDF8]" /> GROWING
+                <span className="h-2 w-2 rounded-full bg-[#38BDF8]" /> {enumLabel('status', 'GROWING')}
               </span>
               <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
-                <span className="h-2 w-2 rounded-full bg-[#F5B301]" /> READY_SOON
+                <span className="h-2 w-2 rounded-full bg-[#F5B301]" /> {enumLabel('status', 'READY_SOON')}
               </span>
               <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
-                <span className="h-2 w-2 rounded-full bg-[#22C55E]" /> HARVESTED
+                <span className="h-2 w-2 rounded-full bg-[#22C55E]" /> {enumLabel('status', 'HARVESTED')}
               </span>
               <Link
                 to="/officer/villages"
                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-pill)] bg-[#13221B] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] hover:text-white"
               >
                 <Layers className="h-3 w-3" aria-hidden="true" />
-                <span>Layers</span>
+                <span>{t('map.layers')}</span>
               </Link>
             </div>
           }
@@ -157,14 +163,14 @@ export default function CommandCenter() {
         <div className="lg:col-span-4 flex flex-col gap-3.5">
           {/* Selected Village Details */}
           <Card
-            title="Selected Village Details"
+            title={t('dashboard.selectedVillageTitle')}
             className="flex-1 justify-between"
             right={
               <Link
                 to="/officer/villages"
                 className="inline-flex items-center gap-1 text-xs font-medium text-[#60A5FA] hover:underline"
               >
-                <span>View Details</span>
+                <span>{t('dashboard.viewDetails')}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             }
@@ -174,7 +180,7 @@ export default function CommandCenter() {
                 <div className="flex items-center gap-3">
                   <img
                     src={heroBg}
-                    alt="Paddy field"
+                    alt=""
                     className="h-16 w-24 rounded-lg object-cover border border-[var(--border-pill)] shrink-0"
                   />
                   <div className="min-w-0 space-y-1">
@@ -188,19 +194,19 @@ export default function CommandCenter() {
 
                 <div className="space-y-1.5 text-xs pt-2 border-t border-[var(--border-subtle)]/70">
                   <div className="flex items-center justify-between">
-                    <span className="text-[var(--text-muted)]">District</span>
+                    <span className="text-[var(--text-muted)]">{t('dashboard.districtLabel')}</span>
                     <span className="font-semibold text-[var(--text-primary)]">{activeVillage.district}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[var(--text-muted)]">Expected Straw</span>
+                    <span className="text-[var(--text-muted)]">{t('dashboard.expectedStrawLabel')}</span>
                     <span className="font-semibold tabular-nums text-[var(--text-primary)]">
                       {activeVillage.expected_straw_tonnes != null
-                        ? `${formatNumber(Math.round(activeVillage.expected_straw_tonnes))} t (Est.)`
+                        ? `${formatNumber(Math.round(activeVillage.expected_straw_tonnes))} ${t('common.tonnesUnit')} ${t('common.estShort')}`
                         : '—'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[var(--text-muted)]">Confidence</span>
+                    <span className="text-[var(--text-muted)]">{t('dashboard.confidenceLabel')}</span>
                     {dec?.confidence ? (
                       <ConfidenceBadge tag={dec.confidence.tag} reasons={dec.confidence.reasons} />
                     ) : (
@@ -216,13 +222,13 @@ export default function CommandCenter() {
 
           {/* Decision Suggestion */}
           <Card
-            title="Decision Suggestion"
+            title={t('dashboard.decisionSuggestion')}
             right={
               <Link
                 to="/officer/decisions"
                 className="inline-flex items-center gap-1 rounded-lg bg-[#1F7A4A] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#18623B]"
               >
-                <span>View Analysis</span>
+                <span>{t('dashboard.viewAnalysis')}</span>
                 <ArrowRight className="h-3 w-3" />
               </Link>
             }
@@ -235,22 +241,22 @@ export default function CommandCenter() {
                   <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
                   <span>
                     {dec.best_option === 'sell'
-                      ? 'Selling is Profitable! (Best: Sell)'
-                      : `Recommended: ${String(dec.best_option).toUpperCase()}`}
+                      ? t('dashboard.sellingProfitable')
+                      : t('dashboard.recommendedAction', { action: enumLabel('decisionOption', dec.best_option) })}
                   </span>
                 </div>
                 <div className="text-xs text-[var(--text-secondary)] tabular-nums flex flex-wrap gap-2">
                   <span>
-                    Expected Net:{' '}
+                    {t('dashboard.expectedNet')}{' '}
                     <strong className="text-[var(--accent-amber)]">
-                      {formatINR(dec.per_tonne_inr[dec.best_option]?.net)}/t
+                      {formatINR(dec.per_tonne_inr[dec.best_option]?.net)}{t('common.perTonne')}
                     </strong>
                   </span>
                   <span className="text-[var(--text-muted)]">|</span>
                   <span>
-                    Break-even:{' '}
+                    {t('dashboard.breakEven')}{' '}
                     <strong className="text-[var(--accent-amber)]">
-                      {formatINR(dec.break_even_price_per_tonne_inr)}/t
+                      {formatINR(dec.break_even_price_per_tonne_inr)}{t('common.perTonne')}
                     </strong>
                   </span>
                 </div>
@@ -258,7 +264,7 @@ export default function CommandCenter() {
             ) : (
               <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
                 <Scale className="h-4 w-4 text-[var(--accent-amber)]" aria-hidden="true" />
-                <span>{summary?.data_provenance_note || 'Satellite-based estimates without Punjab ground-truth labels.'}</span>
+                <span>{summary?.data_provenance_note || t('dashboard.fallbackProvenance')}</span>
               </div>
             )}
           </Card>
@@ -267,7 +273,7 @@ export default function CommandCenter() {
 
       {/* Row 3: Bottom 3 Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-        <Card className="lg:col-span-4" title="Weekly Harvest Timeline" hint="Kharif 2025">
+        <Card className="lg:col-span-4" title={t('dashboard.weeklyHarvestTitle')} hint={t('common.season')}>
           <div className="h-44">
             {timelineQ.isLoading ? (
               <Skeleton className="h-full" />
@@ -280,7 +286,7 @@ export default function CommandCenter() {
                   <Tooltip
                     contentStyle={{ backgroundColor: '#101C17', borderColor: '#1C3629', borderRadius: 10, fontSize: 12 }}
                   />
-                  <Bar dataKey="straw_tonnes_expected" name="Straw (t)" fill="#22C55E" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="straw_tonnes_expected" name={t('dashboard.strawChartName')} fill="#22C55E" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -289,13 +295,13 @@ export default function CommandCenter() {
 
         <Card
           className="lg:col-span-5"
-          title="Priority Villages Table"
+          title={t('dashboard.priorityVillagesTitle')}
           right={
             <Link
               to="/officer/villages"
               className="inline-flex items-center gap-1 text-xs font-medium text-[#60A5FA] hover:underline"
             >
-              <span>View All ({summary ? formatNumber(summary.villages_monitored) : '1,078'})</span>
+              <span>{t('dashboard.viewAll', { count: summary ? formatNumber(summary.villages_monitored) : '1,078' })}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           }
@@ -304,10 +310,10 @@ export default function CommandCenter() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
-                  <th className="py-2 font-medium">Village</th>
-                  <th className="py-2 font-medium">District</th>
-                  <th className="py-2 font-medium">Status</th>
-                  <th className="py-2 font-medium text-right">Est. Straw</th>
+                  <th className="py-2 font-medium">{t('dashboard.colVillage')}</th>
+                  <th className="py-2 font-medium">{t('dashboard.colDistrict')}</th>
+                  <th className="py-2 font-medium">{t('dashboard.colStatus')}</th>
+                  <th className="py-2 font-medium text-right">{t('dashboard.colEstStraw')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]/50">
@@ -319,7 +325,9 @@ export default function CommandCenter() {
                       <StatusChip status={v.harvest_status} />
                     </td>
                     <td className="py-2 text-right tabular-nums text-[var(--text-primary)] whitespace-nowrap">
-                      {v.expected_straw_tonnes != null ? `${formatNumber(Math.round(v.expected_straw_tonnes))} t` : '—'}
+                      {v.expected_straw_tonnes != null
+                        ? `${formatNumber(Math.round(v.expected_straw_tonnes))} ${t('common.tonnesUnit')}`
+                        : '—'}
                     </td>
                   </tr>
                 ))}
@@ -328,11 +336,11 @@ export default function CommandCenter() {
           </div>
         </Card>
 
-        <Card className="lg:col-span-3 justify-between" title="Diverted Biomass Impact">
+        <Card className="lg:col-span-3 justify-between" title={t('dashboard.divertedImpactTitle')}>
           <RadialGauge
             value={divertedPct}
-            label="Diverted (Est.)"
-            sublabel="Estimated tonnes diverted from burning (not verified air-quality claim)"
+            label={t('dashboard.divertedEstLabel')}
+            sublabel={t('dashboard.divertedFootnote')}
           />
         </Card>
       </div>

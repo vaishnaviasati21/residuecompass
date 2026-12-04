@@ -24,13 +24,13 @@ import {
 import heroBg from '../../assets/hero.png'
 import { api } from '../../lib/api.js'
 import { useAuth } from '../../lib/auth.jsx'
-import { setLanguage } from '../../i18n/index.js'
+import { LanguageSwitcher } from '../LanguageSwitcher.jsx'
 import { SunehriLogo } from '../ui/SunehriLogo.jsx'
 
 export function SunehriShell({
   title = null,
   children,
-  provenanceLabel = 'Provenance: Model / Satellite',
+  provenanceKey = 'topbar.provenanceModel',
   searchValue = '',
   onSearchChange = null,
   districtFilter = '',
@@ -38,7 +38,7 @@ export function SunehriShell({
   confidenceFilter = '',
   onConfidenceChange = null,
 }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -62,38 +62,38 @@ export function SunehriShell({
   const navItems =
     role === 'officer'
       ? [
-          { to: '/officer', label: 'Dashboard', sublabel: 'Command Center', icon: LayoutDashboard, end: true },
-          { to: '/officer/villages', label: 'Villages', icon: MapPin },
-          { to: '/officer/predictions', label: 'Predictions', icon: BarChart3 },
-          { to: '/officer/decisions', label: 'Decisions', icon: CheckSquare },
-          { to: '/officer/exchange', label: 'Exchange', sublabel: 'Match Operations', icon: ArrowLeftRight },
-          { to: '/officer/burn', label: 'Burn Verification', sublabel: 'Risk Monitoring', icon: Flame },
-          { to: '/officer/notifications', label: 'Notifications', icon: Bell, badge: notifCount },
-          { to: '/officer/operations', label: 'Operations', sublabel: 'Admin & Provenance', icon: SlidersHorizontal },
-          { to: '/officer/settings', label: 'Settings', icon: Settings },
+          { to: '/officer', label: t('nav.dashboard'), sublabel: t('nav.dashboardSub'), icon: LayoutDashboard, end: true },
+          { to: '/officer/villages', label: t('nav.villages'), icon: MapPin },
+          { to: '/officer/predictions', label: t('nav.predictions'), icon: BarChart3 },
+          { to: '/officer/decisions', label: t('nav.decisions'), icon: CheckSquare },
+          { to: '/officer/exchange', label: t('nav.exchange'), sublabel: t('nav.exchangeSub'), icon: ArrowLeftRight },
+          { to: '/officer/burn', label: t('nav.burn'), sublabel: t('nav.burnSub'), icon: Flame },
+          { to: '/officer/notifications', label: t('nav.notifications'), icon: Bell, badge: notifCount },
+          { to: '/officer/operations', label: t('nav.operations'), sublabel: t('nav.operationsSub'), icon: SlidersHorizontal },
+          { to: '/officer/settings', label: t('nav.settings'), icon: Settings },
         ]
       : role === 'farmer'
         ? [
-            { to: '/farmer', label: 'My Field', sublabel: 'ਮੇਰਾ ਖੇਤ', icon: LayoutDashboard, end: true },
-            { to: '/farmer/villages', label: 'Villages', icon: MapPin },
-            { to: '/farmer/predictions', label: 'Predictions', icon: BarChart3 },
-            { to: '/farmer/decisions', label: 'Decisions', icon: CheckSquare },
-            { to: '/farmer/exchange', label: 'Exchange', icon: ArrowLeftRight },
-            { to: '/farmer/burn', label: 'Burn Verification', icon: Flame },
-            { to: '/farmer/earnings', label: 'Pickup & Earnings', icon: IndianRupee },
-            { to: '/farmer/messages', label: 'Messages', sublabel: 'SMS/WhatsApp', icon: MessageSquare },
-            { to: '/farmer/settings', label: 'Settings', icon: Settings },
+            { to: '/farmer', label: t('nav.myField'), sublabel: t('nav.myFieldSub'), icon: LayoutDashboard, end: true },
+            { to: '/farmer/villages', label: t('nav.villages'), icon: MapPin },
+            { to: '/farmer/predictions', label: t('nav.predictions'), icon: BarChart3 },
+            { to: '/farmer/decisions', label: t('nav.decisions'), icon: CheckSquare },
+            { to: '/farmer/exchange', label: t('nav.exchange'), icon: ArrowLeftRight },
+            { to: '/farmer/burn', label: t('nav.burn'), icon: Flame },
+            { to: '/farmer/earnings', label: t('nav.earnings'), icon: IndianRupee },
+            { to: '/farmer/messages', label: t('nav.messages'), sublabel: t('nav.messagesSub'), icon: MessageSquare },
+            { to: '/farmer/settings', label: t('nav.settings'), icon: Settings },
           ]
         : [
-            { to: '/buyer/dashboard', label: 'Dashboard', sublabel: 'Command Center', icon: LayoutDashboard },
-            { to: '/buyer/villages', label: 'Villages', icon: MapPin },
-            { to: '/buyer/exchange', label: 'Exchange', icon: ArrowLeftRight },
-            { to: '/buyer/burn', label: 'Burn Verification', icon: Flame },
-            { to: '/buyer', label: 'Buyer Portal', sublabel: 'Supply & Logistics', icon: Building2, end: true },
-            { to: '/buyer/schedule', label: 'Supply Schedule', icon: CalendarClock },
-            { to: '/buyer/capacity', label: 'Plant Capacity', icon: Gauge },
-            { to: '/buyer/notifications', label: 'Notifications', icon: Bell, badge: notifCount },
-            { to: '/buyer/settings', label: 'Settings', icon: Settings },
+            { to: '/buyer/dashboard', label: t('nav.dashboard'), sublabel: t('nav.dashboardSub'), icon: LayoutDashboard },
+            { to: '/buyer/villages', label: t('nav.villages'), icon: MapPin },
+            { to: '/buyer/exchange', label: t('nav.exchange'), icon: ArrowLeftRight },
+            { to: '/buyer/burn', label: t('nav.burn'), icon: Flame },
+            { to: '/buyer', label: t('nav.buyerPortal'), sublabel: t('nav.buyerPortalSub'), icon: Building2, end: true },
+            { to: '/buyer/schedule', label: t('nav.schedule'), icon: CalendarClock },
+            { to: '/buyer/capacity', label: t('nav.capacity'), icon: Gauge },
+            { to: '/buyer/notifications', label: t('nav.notifications'), icon: Bell, badge: notifCount },
+            { to: '/buyer/settings', label: t('nav.settings'), icon: Settings },
           ]
 
   const health = healthQuery.data
@@ -105,10 +105,10 @@ export function SunehriShell({
 
   const roleSubtitle =
     role === 'officer'
-      ? 'District Official'
+      ? t('topbar.districtOfficial')
       : role === 'farmer'
-        ? user?.village_id || 'Village Farmer'
-        : 'Off-Taker Plant'
+        ? user?.village_id || t('topbar.villageFarmer')
+        : t('topbar.offTakerPlant')
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex">
@@ -116,11 +116,11 @@ export function SunehriShell({
       <aside className="hidden md:flex md:w-[var(--sidebar-width)] md:flex-col md:fixed md:inset-y-0 bg-[var(--bg-sidebar)] border-r border-[var(--border-subtle)] z-30">
         <div className="px-4 pt-4 pb-3.5 border-b border-[var(--border-subtle)]/70 flex flex-col items-center text-center">
           <SunehriLogo size={42} showText={false} />
-          <div className="mt-1 text-[20px] font-extrabold tracking-[0.06em] text-[var(--accent-green-bright)] leading-none">
-            SUNEHRI
+          <div className="mt-1 text-[19px] font-extrabold tracking-[0.06em] text-[var(--accent-green-bright)] leading-none">
+            {t('brand')}
           </div>
           <div className="mt-1 text-[10px] text-[var(--text-muted)] tracking-wide">
-            Predict. Decide. Match. Verify.
+            {t('tagline')}
           </div>
         </div>
 
@@ -151,16 +151,16 @@ export function SunehriShell({
                         <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                       )}
                       <span className="flex flex-col min-w-0 leading-tight">
-                        <span className="truncate">{item.label}</span>
+                        <span className="break-words">{item.label}</span>
                         {isActive && item.sublabel && (
-                          <span className="text-[10px] font-normal text-[#A7D7BA] truncate">
+                          <span className="text-[10px] font-normal text-[#A7D7BA] break-words">
                             {item.sublabel}
                           </span>
                         )}
                       </span>
                     </span>
                     {item.badge > 0 && (
-                      <span className="rounded-full bg-[var(--accent-red)] px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
+                      <span className="rounded-full bg-[var(--accent-red)] px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums shrink-0">
                         {item.badge > 99 ? '99+' : item.badge}
                       </span>
                     )}
@@ -184,9 +184,7 @@ export function SunehriShell({
             className="absolute inset-0 bg-gradient-to-t from-[var(--bg-sidebar)] via-[var(--bg-sidebar)]/80 to-transparent"
           />
           <p className="relative z-10 text-[11px] leading-snug text-[#7C9487]">
-            Towards a Cleaner &amp;
-            <br />
-            Greener India
+            {t('footerTagline')}
           </p>
         </div>
       </aside>
@@ -212,24 +210,24 @@ export function SunehriShell({
               {role === 'farmer' ? (
                 <span className="inline-flex items-center gap-1.5 h-9 rounded-full border border-[var(--border-pill)] bg-[#101C17]/85 px-3 text-xs text-[var(--text-primary)]">
                   <MapPin className="h-3.5 w-3.5 text-[var(--accent-green)]" aria-hidden="true" />
-                  <span>{user?.village_id || 'Assigned Village'}</span>
+                  <span>{user?.village_id || t('topbar.assignedVillage')}</span>
                 </span>
               ) : role === 'buyer' ? (
                 <>
                   <span className="hidden sm:inline-flex items-center gap-1.5 h-9 rounded-full border border-[var(--border-pill)] bg-[#101C17]/85 px-3 text-xs text-[var(--text-primary)]">
                     <Globe className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
-                    <span>Punjab</span>
+                    <span>{t('topbar.punjab')}</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5 h-9 rounded-full border border-[var(--border-pill)] bg-[#101C17]/85 px-3 text-xs text-[var(--text-primary)]">
                     <Building2 className="h-3.5 w-3.5 text-[var(--accent-blue)]" aria-hidden="true" />
-                    <span>{user?.buyer_id || 'Off-Taker Facility'}</span>
+                    <span>{user?.buyer_id || t('topbar.offTakerFacility')}</span>
                   </span>
                 </>
               ) : (
                 <>
                   <span className="hidden sm:inline-flex items-center gap-1.5 h-9 rounded-full border border-[var(--border-pill)] bg-[#101C17]/85 px-3 text-xs text-[var(--text-primary)]">
                     <Globe className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
-                    <span>Punjab</span>
+                    <span>{t('topbar.punjab')}</span>
                   </span>
                   {onDistrictChange !== null && (
                     <select
@@ -238,16 +236,16 @@ export function SunehriShell({
                       onChange={(e) => onDistrictChange(e.target.value)}
                       className="h-9 rounded-full border border-[var(--border-pill)] bg-[#101C17]/85 px-3 text-xs text-[var(--text-primary)] focus:border-[var(--accent-green)] focus:outline-none"
                     >
-                      <option value="">Sangrur (585) / Tarn Taran (493)</option>
-                      <option value="Sangrur">Sangrur (585)</option>
-                      <option value="Tarn Taran">Tarn Taran (493)</option>
+                      <option value="">{t('common.all_districts')}</option>
+                      <option value="Sangrur">{t('common.sangrurCount')}</option>
+                      <option value="Tarn Taran">{t('common.tarnTaranCount')}</option>
                     </select>
                   )}
                 </>
               )}
 
               <span className="hidden lg:inline-flex items-center h-9 rounded-full border border-[var(--border-pill)] bg-[#101C17]/85 px-3 text-xs text-[var(--text-secondary)]">
-                Kharif 2025
+                {t('common.season')}
               </span>
 
               {onSearchChange !== null && (
@@ -272,36 +270,17 @@ export function SunehriShell({
                   className="h-9 rounded-full border border-[var(--border-pill)] bg-[#101C17]/85 px-3 text-xs text-[var(--text-primary)] focus:border-[var(--accent-green)] focus:outline-none"
                 >
                   <option value="">{t('common.all_confidence')}</option>
-                  <option value="HIGH">HIGH</option>
-                  <option value="MEDIUM">MEDIUM</option>
-                  <option value="LOW">LOW</option>
+                  <option value="HIGH">{t('confidence.HIGH')}</option>
+                  <option value="MEDIUM">{t('confidence.MEDIUM')}</option>
+                  <option value="LOW">{t('confidence.LOW')}</option>
                 </select>
               )}
             </div>
 
             {/* Right status & user controls */}
-            <div className="flex items-center gap-2">
-              {role === 'farmer' && (
-                <div className="hidden sm:inline-flex items-center h-9 rounded-full border border-[var(--border-pill)] bg-[#101C17]/85 px-1.5 gap-1 text-xs">
-                  {[
-                    { code: 'pa', label: 'ਪੰਜਾਬੀ' },
-                    { code: 'hi', label: 'हिन्दी' },
-                    { code: 'en', label: 'English' },
-                  ].map((lng) => (
-                    <button
-                      key={lng.code}
-                      type="button"
-                      onClick={() => setLanguage(lng.code)}
-                      className={`px-2.5 py-1 rounded-full font-semibold transition-colors ${
-                        i18n.language === lng.code
-                          ? 'bg-[#163D27] text-[var(--accent-green-bright)]'
-                          : 'text-[var(--text-muted)] hover:text-white'
-                      }`}
-                    >
-                      {lng.label}
-                    </button>
-                  ))}
-                </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              {(role === 'farmer' || role === 'buyer') && (
+                <LanguageSwitcher variant="pill" className="hidden sm:inline-flex" />
               )}
 
               <span className="inline-flex items-center gap-1.5 h-9 rounded-full border border-[#22C55E]/35 bg-[#133322]/90 px-3 text-xs font-semibold text-[#D7F7E3]">
@@ -310,26 +289,26 @@ export function SunehriShell({
                     health?.status === 'ok' ? 'bg-[var(--accent-green)]' : 'bg-[var(--accent-red)]'
                   }`}
                 />
-                <span>{health?.status === 'ok' ? 'System Online' : 'Offline'}</span>
+                <span>{health?.status === 'ok' ? t('topbar.systemOnline') : t('topbar.offline')}</span>
               </span>
 
               {health?.demo_mode && (
                 <span className="inline-flex items-center gap-1.5 h-9 rounded-full border border-[#FF8A1F]/40 bg-[#3A2210]/90 px-3 text-xs font-semibold text-[#FCD34D]">
                   <span className="h-2 w-2 rounded-full bg-[var(--accent-orange)]" />
-                  <span>Demo Mode: Active</span>
+                  <span>{t('topbar.demoModeActive')}</span>
                 </span>
               )}
 
-              {role !== 'farmer' && !health?.demo_mode && (
+              {role === 'officer' && !health?.demo_mode && (
                 <span className="hidden xl:inline-flex items-center h-9 rounded-full border border-[var(--border-pill)] bg-[#101C17]/85 px-3 text-[11px] text-[var(--text-secondary)]">
-                  {provenanceLabel}
+                  {t(provenanceKey)}
                 </span>
               )}
 
               {role !== 'farmer' && (
                 <NavLink
                   to={role === 'buyer' ? '/buyer/notifications' : '/officer/notifications'}
-                  aria-label="Notifications"
+                  aria-label={t('topbar.notificationsAria')}
                   className="relative h-9 w-9 rounded-full border border-[var(--border-pill)] bg-[#101C17]/85 flex items-center justify-center text-[var(--text-secondary)] hover:text-white"
                 >
                   <Bell className="h-4 w-4" />
@@ -352,7 +331,9 @@ export function SunehriShell({
                     {(user?.name || 'U').slice(0, 1)}
                   </span>
                   <span className="hidden sm:flex flex-col items-start leading-none text-left">
-                    <span className="font-semibold text-[var(--text-primary)] text-[11px]">{user?.name || role}</span>
+                    <span className="font-semibold text-[var(--text-primary)] text-[11px]">
+                      {user?.name || t(`roles.${role}`)}
+                    </span>
                     <span className="text-[9px] text-[var(--text-muted)]">{roleSubtitle}</span>
                   </span>
                 </button>
@@ -360,28 +341,15 @@ export function SunehriShell({
                 {menuOpen && (
                   <div
                     role="menu"
-                    className="absolute right-0 mt-2 w-56 rounded-xl border border-[var(--border-subtle)] bg-[#101C17] p-3 shadow-2xl z-50 space-y-2.5 text-xs"
+                    className="absolute right-0 mt-2 w-60 rounded-xl border border-[var(--border-subtle)] bg-[#101C17] p-3 shadow-2xl z-50 space-y-2.5 text-xs"
                   >
                     <div className="border-b border-[var(--border-subtle)] pb-2">
                       <div className="font-bold text-[var(--text-primary)]">{user?.name}</div>
-                      <div className="text-[var(--text-muted)] uppercase text-[10px] tracking-wider">{user?.role}</div>
+                      <div className="text-[var(--text-muted)] uppercase text-[10px] tracking-wider">
+                        {t(`roles.${role}`)}
+                      </div>
                     </div>
-                    <div className="flex items-center justify-between gap-1">
-                      {['en', 'hi', 'pa'].map((lng) => (
-                        <button
-                          key={lng}
-                          type="button"
-                          onClick={() => setLanguage(lng)}
-                          className={`flex-1 rounded-lg py-1 font-semibold uppercase ${
-                            i18n.language === lng
-                              ? 'bg-[#1F7A4A] text-white'
-                              : 'bg-[#14241D] text-[var(--text-muted)] hover:text-white'
-                          }`}
-                        >
-                          {lng}
-                        </button>
-                      ))}
-                    </div>
+                    <LanguageSwitcher variant="grid" />
                     <button
                       type="button"
                       onClick={handleLogout}
@@ -422,7 +390,9 @@ export function SunehriShell({
               }
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
-              <span className="truncate max-w-[64px]">{item.label}</span>
+              <span className="truncate max-w-[68px]" title={item.label}>
+                {item.label}
+              </span>
             </NavLink>
           )
         })}

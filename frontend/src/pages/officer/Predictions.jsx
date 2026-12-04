@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { AlertTriangle, Check, Copy, Cpu } from 'lucide-react'
 import { SunehriShell } from '../../components/layout/SunehriShell.jsx'
@@ -10,6 +11,7 @@ import { api } from '../../lib/api.js'
 import { formatDate, formatNumber, formatTonnes } from '../../lib/format.js'
 
 export default function Predictions() {
+  const { t } = useTranslation()
   const [search, setSearch] = useState('')
   const [district, setDistrict] = useState('')
   const [confidence, setConfidence] = useState('')
@@ -38,9 +40,9 @@ export default function Predictions() {
   const fc = forecastQ.data
   const barData = fc
     ? [
-        { band: 'Low', tonnes: fc.straw.low_tonnes },
-        { band: 'Expected', tonnes: fc.straw.expected_tonnes },
-        { band: 'High', tonnes: fc.straw.high_tonnes },
+        { band: t('predictions.bandLow'), tonnes: fc.straw.low_tonnes },
+        { band: t('predictions.bandExpected'), tonnes: fc.straw.expected_tonnes },
+        { band: t('predictions.bandHigh'), tonnes: fc.straw.high_tonnes },
       ]
     : []
 
@@ -52,34 +54,34 @@ export default function Predictions() {
   }
 
   const columns = [
-    { key: 'village_id', label: 'Village ID' },
-    { key: 'village_name', label: 'Name' },
-    { key: 'district', label: 'District' },
+    { key: 'village_id', label: t('predictions.colVillageId') },
+    { key: 'village_name', label: t('predictions.colName') },
+    { key: 'district', label: t('predictions.colDistrict') },
     {
       key: 'expected_harvest_date',
-      label: 'Expected Harvest',
+      label: t('predictions.colExpectedHarvest'),
       render: (r) => formatDate(r.expected_harvest_date),
     },
     {
       key: 'expected_straw_tonnes',
-      label: 'Expected Straw',
+      label: t('predictions.colExpectedStraw'),
       render: (r) => <span className="tabular-nums text-[#22C55E] font-semibold">{formatTonnes(r.expected_straw_tonnes)}</span>,
     },
     {
       key: 'confidence',
-      label: 'Confidence',
+      label: t('predictions.colConfidence'),
       render: (r) => (r.confidence ? <ConfidenceBadge tag={r.confidence} /> : '—'),
     },
     {
       key: 'harvest_status',
-      label: 'Status',
+      label: t('predictions.colStatus'),
       render: (r) => <StatusChip status={r.harvest_status} />,
     },
   ]
 
   return (
     <SunehriShell
-      title="ML Harvest & Straw Predictions"
+      title={t('predictions.title')}
       searchValue={search}
       onSearchChange={setSearch}
       districtFilter={district}
@@ -91,8 +93,7 @@ export default function Predictions() {
       <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200 flex items-start gap-2.5">
         <AlertTriangle className="h-4 w-4 shrink-0 text-[#F5B301] mt-0.5" aria-hidden="true" />
         <div>
-          <strong>Satellite-based estimates (Prototype):</strong> No Punjab field ground-truth harvest or yield labels exist.
-          Cross-district validation shows a Sangrur-trained harvest model has ~15.2-day MAE on Tarn Taran due to Basmati/PR-126 vs. Parmal variety differences.
+          <strong>{t('predictions.prototypeTitle')}</strong> {t('predictions.prototypeBody')}
         </div>
       </div>
 
@@ -120,28 +121,28 @@ export default function Predictions() {
 
               <div className="grid grid-cols-2 gap-2.5 text-xs">
                 <div className="rounded-xl bg-[#0E1A15] border border-[#1F3A2D] p-3">
-                  <div className="text-[#8FA699]">Expected Harvest</div>
+                  <div className="text-[#8FA699]">{t('predictions.expectedHarvest')}</div>
                   <div className="text-base font-extrabold text-[#F5B301] mt-0.5">
                     {formatDate(fc.harvest.expected_date)}
                   </div>
                 </div>
                 <div className="rounded-xl bg-[#0E1A15] border border-[#1F3A2D] p-3">
-                  <div className="text-[#8FA699]">Expected Straw</div>
+                  <div className="text-[#8FA699]">{t('predictions.expectedStraw')}</div>
                   <div className="text-base font-extrabold text-[#22C55E] mt-0.5 tabular-nums">
                     {formatTonnes(fc.straw.expected_tonnes)}
                   </div>
                 </div>
                 <div className="rounded-xl bg-[#0E1A15] border border-[#1F3A2D] p-3">
-                  <div className="text-[#8FA699]">Model Version</div>
+                  <div className="text-[#8FA699]">{t('predictions.modelVersion')}</div>
                   <div className="font-bold text-[#E6F2EA] mt-0.5 flex items-center gap-1">
                     <Cpu className="h-3.5 w-3.5 text-sky-400" />
                     <span>{fc.model_version}</span>
                   </div>
                 </div>
                 <div className="rounded-xl bg-[#0E1A15] border border-[#1F3A2D] p-3">
-                  <div className="text-[#8FA699]">Paddy Area</div>
+                  <div className="text-[#8FA699]">{t('predictions.paddyArea')}</div>
                   <div className="font-bold text-[#E6F2EA] mt-0.5 tabular-nums">
-                    {formatNumber(fc.straw.paddy_area_ha, 1)} ha
+                    {formatNumber(fc.straw.paddy_area_ha, 1)} {t('common.haUnit')}
                   </div>
                 </div>
               </div>
@@ -153,13 +154,13 @@ export default function Predictions() {
               </ul>
             </>
           ) : (
-            <EmptyState title="Select a village below" />
+            <EmptyState title={t('villages.selectVillageEmpty')} />
           )}
         </div>
 
         <div className="lg:col-span-4 glass-panel p-4 space-y-2">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#E6F2EA]">Straw Tonnage Range (Low / Exp / High)</h2>
+            <h2 className="text-sm font-bold text-[#E6F2EA]">{t('predictions.tonnageRangeTitle')}</h2>
             {fc && <DataSourceBadge source={fc.data_source} />}
           </div>
           <div className="h-56">
@@ -174,7 +175,7 @@ export default function Predictions() {
                   <Tooltip
                     contentStyle={{ backgroundColor: '#101C17', borderColor: '#1F3A2D', borderRadius: 10, fontSize: 12 }}
                   />
-                  <Bar dataKey="tonnes" name="Tonnes" fill="#F5B301" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="tonnes" name={t('common.tonnesUnit')} fill="#F5B301" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -184,32 +185,32 @@ export default function Predictions() {
         {/* API JSON Panel */}
         <div className="lg:col-span-4 glass-panel p-4 flex flex-col">
           <div className="flex items-center justify-between mb-2">
-            <h2 className="text-sm font-bold text-[#E6F2EA]">API Forecast Payload</h2>
+            <h2 className="text-sm font-bold text-[#E6F2EA]">{t('predictions.apiPayloadTitle')}</h2>
             <button
               type="button"
               onClick={copyJson}
               className="inline-flex items-center gap-1 rounded-lg border border-[#1F3A2D] bg-[#0E1A15] px-2.5 py-1 text-[11px] font-semibold text-[#C6DCD0] hover:text-white"
             >
               {copied ? <Check className="h-3 w-3 text-[#22C55E]" /> : <Copy className="h-3 w-3" />}
-              <span>{copied ? 'Copied' : 'Copy'}</span>
+              <span>{copied ? t('common.copied') : t('predictions.copyJson')}</span>
             </button>
           </div>
           <pre className="flex-1 max-h-56 overflow-auto rounded-xl bg-[#070E0B] border border-[#1A2F25] p-3 text-[11px] font-mono text-[#9AE6B4]">
-            {fc ? JSON.stringify(fc, null, 2) : '// Select a village'}
+            {fc ? JSON.stringify(fc, null, 2) : '// —'}
           </pre>
         </div>
       </div>
 
       {/* Bottom Table */}
       <div className="glass-panel p-4 space-y-3">
-        <h2 className="text-sm font-bold text-[#E6F2EA]">Village Predictions (Click row to inspect)</h2>
+        <h2 className="text-sm font-bold text-[#E6F2EA]">{t('predictions.tableTitle')}</h2>
         {listQ.isLoading ? (
           <Skeleton className="h-64" />
         ) : rows.length === 0 ? (
-          <EmptyState title="No predictions found" />
+          <EmptyState title={t('common.empty')} />
         ) : (
           <DataTable
-            caption="Village ML predictions"
+            caption={t('predictions.tableTitle')}
             columns={columns}
             rows={rows}
             rowKey={(r) => r.village_id}
