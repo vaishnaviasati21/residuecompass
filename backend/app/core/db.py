@@ -7,7 +7,15 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from app.core.config import settings
 
-_url = settings.DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
+_url = settings.DATABASE_URL
+if _url.startswith("postgres://"):
+    _url = _url.replace("postgres://", "postgresql+psycopg://", 1)
+elif _url.startswith("postgresql://"):
+    _url = _url.replace("postgresql://", "postgresql+psycopg://", 1)
+
+_connect_args: dict[str, object] = {"connect_timeout": 15}
+if settings.DB_STATEMENT_TIMEOUT_MS > 0 and "-pooler" not in _url:
+    _connect_args["options"] = f"-c statement_timeout={settings.DB_STATEMENT_TIMEOUT_MS}"
 
 engine = create_engine(
     _url,
@@ -17,10 +25,7 @@ engine = create_engine(
     pool_timeout=settings.DB_POOL_TIMEOUT,
     pool_recycle=1800,
     echo=False,
-    connect_args={
-        "connect_timeout": 5,
-        "options": f"-c statement_timeout={settings.DB_STATEMENT_TIMEOUT_MS}",
-    },
+    connect_args=_connect_args,
 )
 
 SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
