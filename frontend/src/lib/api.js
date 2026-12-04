@@ -61,7 +61,12 @@ async function request(path, options = {}, { retryOn401 = true, authRequired = t
     headers.Authorization = `Bearer ${tok}`
   }
 
-  const response = await fetch(`${API_BASE}${path}`, { ...options, headers })
+  let response
+  try {
+    response = await fetch(`${API_BASE}${path}`, { ...options, headers })
+  } catch {
+    throw new ApiError('NETWORK_ERROR', 0, 'NETWORK_ERROR')
+  }
 
   if (response.status === 401 && retryOn401 && authRequired) {
     const refreshed = await tryRefreshToken()
@@ -80,8 +85,12 @@ async function request(path, options = {}, { retryOn401 = true, authRequired = t
       payload = null
     }
     const errObj = payload?.detail?.error
+    const pydanticMsg = Array.isArray(payload?.detail)
+      ? payload.detail.map((d) => d.msg).filter(Boolean).join('; ')
+      : null
     const msg =
       errObj?.message ||
+      pydanticMsg ||
       (typeof payload?.detail === 'string' ? payload.detail : null) ||
       response.statusText ||
       `Request failed (${response.status})`
@@ -156,6 +165,22 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }),
+  registerUser: (payload) =>
+    request('/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  registerInvite: (payload) =>
+    request(
+      '/auth/register-invite',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      },
+      { authRequired: false, retryOn401: false }
+    ),
 
   // Dashboard
   dashboardSummary: () => request('/dashboard/summary'),

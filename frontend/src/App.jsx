@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-route
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider, homeFor, useAuth } from './lib/auth.jsx'
 import Login from './pages/Login.jsx'
+import RegisterInvite from './pages/RegisterInvite.jsx'
 import { Skeleton } from './components/ui/Feedback.jsx'
 
 const CommandCenter = lazy(() => import('./pages/officer/CommandCenter.jsx'))
@@ -48,6 +49,13 @@ function LoginRoute() {
   return <Login onNavigate={(to) => navigate(to)} />
 }
 
+function RegisterRoute() {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  if (user) return <Navigate to={homeFor(user.role)} replace />
+  return <RegisterInvite onNavigate={(to) => navigate(to)} />
+}
+
 function RouteFallback() {
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] p-6 space-y-4">
@@ -71,6 +79,7 @@ export default function App() {
           <Suspense fallback={<RouteFallback />}>
             <Routes>
               <Route path="/login" element={<LoginRoute />} />
+              <Route path="/register" element={<RegisterRoute />} />
 
               {/* Officer Routes */}
               <Route path="/officer" element={<RequireRole roles={['officer']}><CommandCenter /></RequireRole>} />

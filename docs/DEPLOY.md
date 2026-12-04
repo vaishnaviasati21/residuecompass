@@ -21,10 +21,12 @@
    ```bash
    docker compose exec api python scripts/bootstrap_db.py
    ```
-3. Create the initial officer account:
+3. **Creating the first officer** (works with `DEMO_MODE=false`):
    ```bash
-   docker compose exec api python scripts/create_officer.py
+   docker compose exec api python scripts/create_officer.py --name "Block Officer" --email "officer@punjab.gov.in" --phone "+919800000001" --language en
    ```
+   (Or run `python scripts/create_officer.py` locally with `DATABASE_URL` set; password is entered twice securely via `getpass`.)
+   > **Production security note**: Disable or delete any seeded demo users (such as `officer@residuecompass.in` / `officer123`) before going live, and always keep `DEMO_MODE=false` in production.
 4. Verify readiness:
    ```bash
    curl -fsS https://${DOMAIN}/api/v1/ready

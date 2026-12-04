@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, Check, Copy, KeyRound, MessageSquare, Play } from 'lucide-react'
+import { AlertTriangle, Check, CheckCircle2, Copy, KeyRound, MessageSquare, Play, UserPlus } from 'lucide-react'
 import { SunehriShell } from '../../components/layout/SunehriShell.jsx'
 import { DataSourceBadge, StatusChip } from '../../components/ui/Badges.jsx'
 import { ErrorBanner, Skeleton } from '../../components/ui/Feedback.jsx'
 import { Card } from '../../components/ui/Primitives.jsx'
 import { api } from '../../lib/api.js'
+import { formatDate } from '../../lib/format.js'
 
 const JOBS = [
   'refresh_forecasts',
@@ -21,6 +22,7 @@ export default function OperationsPage() {
   const { t } = useTranslation()
   const [runs, setRuns] = useState([])
   const [inviteRole, setInviteRole] = useState('farmer')
+  const [villageSearch, setVillageSearch] = useState('')
   const [targetId, setTargetId] = useState('')
   const [expiresHours, setExpiresHours] = useState(72)
   const [createdInvite, setCreatedInvite] = useState(null)
@@ -28,15 +30,37 @@ export default function OperationsPage() {
   const [demoResult, setDemoResult] = useState(null)
   const [err, setErr] = useState(null)
 
+  // Create User form state
+  const [newName, setNewName] = useState('')
+  const [newEmail, setNewEmail] = useState('')
+  const [newPhone, setNewPhone] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [newRole, setNewRole] = useState('farmer')
+  const [newLang, setNewLang] = useState('en')
+  const [newTargetId, setNewTargetId] = useState('')
+  const [createdUserMsg, setCreatedUserMsg] = useState('')
+
   const healthQ = useQuery({ queryKey: ['health'], queryFn: api.health, staleTime: 30_000 })
   const provQ = useQuery({ queryKey: ['provenance'], queryFn: api.provenance })
   const notifQ = useQuery({ queryKey: ['ops-notifications'], queryFn: () => api.notifications({ limit: 20 }) })
-  const villagesQ = useQuery({ queryKey: ['ops-villages'], queryFn: () => api.villages({ limit: 100 }) })
+  const villagesQ = useQuery({
+    queryKey: ['ops-villages', villageSearch],
+    queryFn: () => api.villages({ search: villageSearch || undefined, limit: 100 }),
+  })
   const buyersQ = useQuery({ queryKey: ['ops-buyers'], queryFn: () => api.buyers() })
 
   const activeTarget =
     targetId ||
     (inviteRole === 'farmer' ? villagesQ.data?.[0]?.village_id : buyersQ.data?.[0]?.buyer_id) ||
+    ''
+
+  const activeNewTarget =
+    newTargetId ||
+    (newRole === 'farmer'
+      ? villagesQ.data?.[0]?.village_id
+      : newRole === 'buyer'
+        ? buyersQ.data?.[0]?.buyer_id
+        : '') ||
     ''
 
   const runJobMut = useMutation({
@@ -63,13 +87,39 @@ export default function OperationsPage() {
         role: inviteRole,
         village_id: inviteRole === 'farmer' ? activeTarget : null,
         buyer_id: inviteRole === 'buyer' ? activeTarget : null,
-        expires_hours: Number(expiresHours) || 72,
+        expires_in_hours: Number(expiresHours) || 72,
       }),
     onSuccess: (res) => {
       setErr(null)
       setCreatedInvite(res)
     },
     onError: (e) => setErr(e),
+  })
+
+  const createUserMut = useMutation({
+    mutationFn: () =>
+      api.registerUser({
+        name: newName.trim(),
+        email: newEmail.trim() || null,
+        phone: newPhone.trim() || null,
+        password: newPassword,
+        role: newRole,
+        language: newLang,
+        village_id: newRole === 'farmer' ? activeNewTarget : null,
+        buyer_id: newRole === 'buyer' ? activeNewTarget : null,
+      }),
+    onSuccess: (res) => {
+      setErr(null)
+      setCreatedUserMsg(t('operations.userCreatedMsg', { role: t(`roles.${res.role}`), id: res.user_id, name: res.name }))
+      setNewName('')
+      setNewEmail('')
+      setNewPhone('')
+      setNewPassword('')
+    },
+    onError: (e) => {
+      setCreatedUserMsg('')
+      setErr(e)
+    },
   })
 
   useEffect(() => {
@@ -200,6 +250,25 @@ export default function OperationsPage() {
               </div>
             </div>
 
+            {inviteRole === 'farmer' && (
+              <div className="flex items-center justify-between gap-3">
+                <label htmlFor="invite-village-search" className="text-[var(--text-muted)] shrink-0">
+                  {t('common.search')}
+                </label>
+                <input
+                  id="invite-village-search"
+                  type="search"
+                  value={villageSearch}
+                  onChange={(e) => {
+                    setVillageSearch(e.target.value)
+                    setTargetId('')
+                  }}
+                  placeholder={t('operations.searchVillagePlaceholder')}
+                  className="flex-1 max-w-xs h-8 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-xs text-white placeholder-[var(--text-muted)] focus:outline-none"
+                />
+              </div>
+            )}
+
             <div className="flex items-center justify-between gap-3">
               <label htmlFor="invite-target" className="text-[var(--text-muted)] shrink-0">
                 {t('operations.targetDropdownLabel')}
@@ -260,7 +329,8 @@ export default function OperationsPage() {
                     {t('operations.codePrefix', { code: createdInvite.code })}
                   </div>
                   <div className="text-[10px] text-[var(--text-muted)] truncate">
-                    {t('operations.boundTo', { target: createdInvite.village_id || createdInvite.buyer_id })}
+                    {t('operations.boundTo', { target: createdInvite.village_id || createdInvite.buyer_id })} ·{' '}
+                    {t('operations.expiresAt', { time: formatDate(createdInvite.expires_at) })}
                   </div>
                 </div>
                 <button
@@ -278,6 +348,139 @@ export default function OperationsPage() {
               </div>
             )}
           </div>
+        </Card>
+
+        {/* Create User Form (Officer Only) */}
+        <Card className="lg:col-span-12" title={t('operations.createUserTitle')} hint="POST /auth/register">
+          {createdUserMsg && (
+            <div className="flex items-center gap-2 rounded-xl border border-[#22C55E]/40 bg-[#163D27]/50 px-3 py-2 text-xs text-[#4ADE80]">
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{createdUserMsg}</span>
+            </div>
+          )}
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              createUserMut.mutate()
+            }}
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"
+          >
+            <div>
+              <label htmlFor="cu-name" className="block text-[var(--text-muted)] mb-1">{t('operations.createUserName')}</label>
+              <input
+                id="cu-name"
+                type="text"
+                required
+                minLength={2}
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="cu-email" className="block text-[var(--text-muted)] mb-1">{t('operations.createUserEmail')}</label>
+              <input
+                id="cu-email"
+                type="email"
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="cu-phone" className="block text-[var(--text-muted)] mb-1">{t('operations.createUserPhone')}</label>
+              <input
+                id="cu-phone"
+                type="tel"
+                value={newPhone}
+                onChange={(e) => setNewPhone(e.target.value)}
+                placeholder="+919876543210"
+                className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="cu-pw" className="block text-[var(--text-muted)] mb-1">{t('operations.createUserPassword')}</label>
+              <input
+                id="cu-pw"
+                type="password"
+                required
+                minLength={8}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="cu-role" className="block text-[var(--text-muted)] mb-1">{t('operations.createUserRole')}</label>
+              <select
+                id="cu-role"
+                value={newRole}
+                onChange={(e) => {
+                  setNewRole(e.target.value)
+                  setNewTargetId('')
+                }}
+                className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none"
+              >
+                <option value="farmer">{t('roles.farmer')}</option>
+                <option value="buyer">{t('roles.buyer')}</option>
+                <option value="officer">{t('roles.officer')}</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="cu-lang" className="block text-[var(--text-muted)] mb-1">{t('operations.createUserLanguage')}</label>
+              <select
+                id="cu-lang"
+                value={newLang}
+                onChange={(e) => setNewLang(e.target.value)}
+                className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none"
+              >
+                <option value="en">English</option>
+                <option value="hi">हिन्दी</option>
+                <option value="pa">ਪੰਜਾਬੀ</option>
+              </select>
+            </div>
+
+            {newRole !== 'officer' && (
+              <div>
+                <label htmlFor="cu-target" className="block text-[var(--text-muted)] mb-1">{t('operations.targetDropdownLabel')}</label>
+                <select
+                  id="cu-target"
+                  value={activeNewTarget}
+                  onChange={(e) => setNewTargetId(e.target.value)}
+                  className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none"
+                >
+                  {newRole === 'farmer'
+                    ? (villagesQ.data || []).map((v) => (
+                        <option key={v.village_id} value={v.village_id}>
+                          {v.village_id} ({v.village_name})
+                        </option>
+                      ))
+                    : (buyersQ.data || []).map((b) => (
+                        <option key={b.buyer_id} value={b.buyer_id}>
+                          {b.buyer_id} ({b.name})
+                        </option>
+                      ))}
+                </select>
+              </div>
+            )}
+
+            <div className="flex items-end">
+              <button
+                type="submit"
+                disabled={createUserMut.isPending}
+                className="w-full h-9 inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--accent-green)] hover:bg-[#16A34A] px-4 text-xs font-extrabold text-[#07150D] disabled:opacity-60"
+              >
+                <UserPlus className="h-4 w-4" aria-hidden="true" />
+                <span>{createUserMut.isPending ? t('operations.creatingUser') : t('operations.createUserSubmit')}</span>
+              </button>
+            </div>
+          </form>
         </Card>
 
         {/* Bottom Left: Multilingual Notification Log */}

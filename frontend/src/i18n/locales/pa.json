@@ -35,7 +35,29 @@
     "failed": "ਲੌਗ ਇਨ ਅਸਫਲ ਰਿਹਾ",
     "otpSendFailed": "OTP ਭੇਜਣ ਵਿੱਚ ਅਸਫਲ",
     "otpVerifyFailed": "OTP ਪੁਸ਼ਟੀ ਅਸਫਲ ਰਹੀ",
-    "villagesChip": "ਸੰਗਰੂਰ ਅਤੇ ਤਰਨਤਾਰਨ: 1,078 ਪਿੰਡ"
+    "villagesChip": "ਸੰਗਰੂਰ ਅਤੇ ਤਰਨਤਾਰਨ: 1,078 ਪਿੰਡ",
+    "resendOtp": "OTP ਦੁਬਾਰਾ ਭੇਜੋ",
+    "resendCooldown": "{{sec}} ਸਕਿੰਟ ਵਿੱਚ ਦੁਬਾਰਾ ਭੇਜੋ",
+    "back": "ਵਾਪਸ",
+    "otpDevHelper": "ਡਿਵੈਲਪਮੈਂਟ ਵਿੱਚ OTP ਬੈਕਐਂਡ ਲੌਗ ਵਿੱਚ ਪ੍ਰਿੰਟ ਹੁੰਦਾ ਹੈ।",
+    "haveInvite": "ਸੱਦਾ ਕੋਡ ਹੈ? ਰਜਿਸਟਰ ਕਰੋ",
+    "demoLabel": "ਡੈਮੋ"
+  },
+  "register": {
+    "title": "ਸੱਦਾ ਕੋਡ ਨਾਲ ਰਜਿਸਟਰ ਕਰੋ",
+    "helper": "ਸੱਦਾ ਕੋਡ ਲਈ ਆਪਣੇ ਬਲਾਕ ਅਧਿਕਾਰੀ ਨੂੰ ਪੁੱਛੋ।",
+    "inviteCodeLabel": "ਸੱਦਾ ਕੋਡ",
+    "inviteCodePlaceholder": "SUN-XXXXXX",
+    "nameLabel": "ਪੂਰਾ ਨਾਮ",
+    "namePlaceholder": "ਆਪਣਾ ਪੂਰਾ ਨਾਮ ਦਰਜ ਕਰੋ",
+    "contactHint": "ਫ਼ੋਨ ਨੰਬਰ ਅਤੇ/ਜਾਂ ਈਮੇਲ ਦਰਜ ਕਰੋ",
+    "phoneLabel": "ਫ਼ੋਨ ਨੰਬਰ",
+    "emailLabel": "ਈਮੇਲ (ਵਿਕਲਪਿਕ)",
+    "passwordHint": "ਘੱਟੋ-ਘੱਟ 8 ਅੱਖਰ, 1 ਅੱਖਰ ਅਤੇ 1 ਅੰਕ ਜ਼ਰੂਰੀ",
+    "languageLabel": "ਪਸੰਦੀਦਾ ਭਾਸ਼ਾ",
+    "submit": "ਖਾਤਾ ਬਣਾਓ",
+    "submitting": "ਖਾਤਾ ਬਣ ਰਿਹਾ ਹੈ...",
+    "backToLogin": "ਪਹਿਲਾਂ ਹੀ ਖਾਤਾ ਹੈ? ਲੌਗ ਇਨ ਕਰੋ"
   },
   "common": {
     "search": "ਪਿੰਡ ਜਾਂ ID ਖੋਜੋ...",
@@ -398,7 +420,19 @@
     "generatingInvite": "ਬਣ ਰਿਹਾ ਹੈ...",
     "codePrefix": "ਕੋਡ: {{code}}",
     "boundTo": "{{target}} ਨਾਲ ਜੁੜਿਆ",
+    "expiresAt": "ਮਿਆਦ: {{time}}",
+    "searchVillagePlaceholder": "ਪਿੰਡ ਦਾ ਨਾਮ ਜਾਂ ID ਖੋਜੋ...",
     "copyInviteAria": "ਸੱਦਾ ਕੋਡ ਕਾਪੀ ਕਰੋ",
+    "createUserTitle": "ਨਵਾਂ ਵਰਤੋਂਕਾਰ ਬਣਾਓ",
+    "createUserName": "ਪੂਰਾ ਨਾਮ",
+    "createUserEmail": "ਈਮੇਲ",
+    "createUserPhone": "ਫ਼ੋਨ (+91...)",
+    "createUserPassword": "ਪਾਸਵਰਡ (ਘੱਟੋ-ਘੱਟ 8 ਅੱਖਰ)",
+    "createUserRole": "ਭੂਮਿਕਾ",
+    "createUserLanguage": "ਭਾਸ਼ਾ",
+    "createUserSubmit": "ਵਰਤੋਂਕਾਰ ਬਣਾਓ",
+    "creatingUser": "ਬਣ ਰਿਹਾ ਹੈ...",
+    "userCreatedMsg": "{{role}} ਖਾਤਾ #{{id}} ({{name}}) ਬਣ ਗਿਆ।",
     "notifLogTitle": "ਬਹੁ-ਭਾਸ਼ੀ ਸੁਨੇਹਾ ਲੌਗ",
     "colChannelLang": "ਮਾਧਿਅਮ / ਭਾਸ਼ਾ",
     "colMessage": "ਸੁਨੇਹਾ",
@@ -490,6 +524,9 @@
     "period": "ਸਮਾਂ: {{period}}"
   },
   "errors": {
-    "generic": "ਬੇਨਤੀ ਅਸਫਲ ਰਹੀ"
+    "generic": "ਬੇਨਤੀ ਅਸਫਲ ਰਹੀ",
+    "cannotReachServer": "ਸਰਵਰ ਨਾਲ ਸੰਪਰਕ ਨਹੀਂ ਹੋ ਰਿਹਾ। ਕਿਰਪਾ ਕਰਕੇ ਜਾਂਚ ਕਰੋ ਕਿ ਬੈਕਐਂਡ ਚੱਲ ਰਿਹਾ ਹੈ।",
+    "rateLimited": "ਬਹੁਤ ਜ਼ਿਆਦਾ ਕੋਸ਼ਿਸ਼ਾਂ। ਕਿਰਪਾ ਕਰਕੇ ਥੋੜ੍ਹੀ ਦੇਰ ਰੁਕੋ ਅਤੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+    "forbidden": "ਤੁਹਾਨੂੰ ਇਸ ਕਾਰਵਾਈ ਦੀ ਇਜਾਜ਼ਤ ਨਹੀਂ ਹੈ।"
   }
 }

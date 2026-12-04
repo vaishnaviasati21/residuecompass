@@ -20,10 +20,11 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.db import get_db
 from app.core.deps import CurrentUser, OfficerUser, oauth2_scheme
 from app.core.errors import api_error, bad_request, not_found, unauthenticated
-from app.core.otp import issue_otp, verify_otp
+from app.core.otp import issue_otp, normalize_phone, verify_otp
 from app.core.rate_limit import check_rate_limit, reset_rate_limit
 from app.core.security import (
     constant_time_dummy_verify,
@@ -57,14 +58,19 @@ logger = logging.getLogger("auth")
 
 def _find_user(conn, username: str):
     """Lookup by phone or email (whichever matches)."""
+    norm = normalize_phone(username)
+    digits10 = norm[-10:] if len(norm) >= 10 else norm
     return conn.execute(
         text("""
             SELECT id, name, role, password_hash, village_id, buyer_id
             FROM users
-            WHERE phone = :u OR email = :u
+            WHERE phone = :u
+               OR email = :u
+               OR phone = :norm
+               OR (:d10 <> '' AND RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '', 'g'), 10) = :d10)
             LIMIT 1
         """),
-        {"u": username},
+        {"u": username, "norm": norm, "d10": digits10},
     ).mappings().first()
 
 
@@ -363,9 +369,13 @@ def register_via_invite(
 
 @router.post("/otp/request")
 def request_otp(body: OTPRequest, request: Request):
-    check_rate_limit(f"otp_req:{_client_key(request, body.phone)}", max_attempts=5, window_seconds=300)
-    issue_otp(body.phone)
-    return {"status": "sent", "phone": mask_phone(body.phone)}
+    norm_phone = normalize_phone(body.phone)
+    check_rate_limit(f"otp_req:{_client_key(request, norm_phone)}", max_attempts=5, window_seconds=300)
+    code = issue_otp(norm_phone)
+    resp = {"status": "sent", "phone": mask_phone(norm_phone)}
+    if settings.DEMO_MODE and (settings.OTP_PROVIDER or "log").strip().lower() == "log":
+        resp["dev_code"] = code
+    return resp
 
 
 @router.post("/otp/verify", response_model=TokenResponse)

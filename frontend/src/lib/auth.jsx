@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { api, clearSessionStorage, getAccessToken, saveTokens } from './api.js'
+import { setLanguage } from '../i18n/index.js'
 
 const AuthContext = createContext(null)
 const USER_KEY = 'sunehri_user'
@@ -43,6 +44,9 @@ export function AuthProvider({ children }) {
     const me = await api.me()
     localStorage.setItem(USER_KEY, JSON.stringify(me))
     setUser(me)
+    if (me?.language) {
+      setLanguage(me.language)
+    }
     return me
   }
 
@@ -66,6 +70,16 @@ export function AuthProvider({ children }) {
     }
   }
 
+  const registerWithInvite = async (payload) => {
+    setLoading(true)
+    try {
+      const tokenResp = await api.registerInvite(payload)
+      return await completeAuth(tokenResp)
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const logout = async () => {
     try {
       if (getAccessToken()) {
@@ -80,7 +94,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, login, loginWithOtp, logout, loading }}>
+    <AuthContext.Provider value={{ user, login, loginWithOtp, registerWithInvite, logout, loading }}>
       {children}
     </AuthContext.Provider>
   )

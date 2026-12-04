@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, Eye, EyeOff, KeyRound, AlertCircle, CheckCircle2 } from 'lucide-react'
+import { ChevronDown, Eye, EyeOff, KeyRound, AlertCircle, CheckCircle2, ArrowLeft } from 'lucide-react'
 import heroBg from '../assets/hero.png'
 import { SunehriLogo } from '../components/ui/SunehriLogo.jsx'
 import { LanguageSwitcher } from '../components/LanguageSwitcher.jsx'
-import { api } from '../lib/api.js'
+import { api, USE_MOCK_FILL } from '../lib/api.js'
 import { homeFor, useAuth } from '../lib/auth.jsx'
 
 const ROLES = ['officer', 'farmer', 'buyer']
@@ -19,9 +20,11 @@ export default function Login({ onNavigate }) {
   const [password, setPassword] = useState('')
   const [showPw, setShowPw] = useState(false)
   const [otpMode, setOtpMode] = useState(false)
+  const [otpStep, setOtpStep] = useState('phone')
   const [otpPhone, setOtpPhone] = useState('')
   const [otpCode, setOtpCode] = useState('')
   const [otpSentMsg, setOtpSentMsg] = useState('')
+  const [cooldown, setCooldown] = useState(0)
   const [error, setError] = useState('')
   const [sendingOtp, setSendingOtp] = useState(false)
 
@@ -32,6 +35,19 @@ export default function Login({ onNavigate }) {
     staleTime: 30_000,
   })
 
+  useEffect(() => {
+    if (cooldown <= 0) return undefined
+    const id = setTimeout(() => setCooldown((c) => c - 1), 1000)
+    return () => clearTimeout(id)
+  }, [cooldown])
+
+  const formatErr = (err, fallbackKey) => {
+    if (err?.code === 'NETWORK_ERROR' || err?.status === 0) return t('errors.cannotReachServer')
+    if (err?.status === 429) return t('errors.rateLimited')
+    if (err?.status === 403) return t('errors.forbidden')
+    return err?.message || t(fallbackKey)
+  }
+
   const handlePasswordSubmit = async (e) => {
     e.preventDefault()
     setError('')
@@ -39,37 +55,57 @@ export default function Login({ onNavigate }) {
       const me = await login(username.trim(), password)
       onNavigate(homeFor(me.role))
     } catch (err) {
-      setError(err.message || t('login.failed'))
+      setError(formatErr(err, 'login.failed'))
     }
   }
 
-  const handleSendOtp = async (e) => {
-    e.preventDefault()
+  const requestOtpNow = async () => {
     setError('')
     setOtpSentMsg('')
     setSendingOtp(true)
+    const cleanPhone = otpPhone.replace(/[\s()-]/g, '').trim()
     try {
-      const res = await api.requestOtp(otpPhone.trim())
-      setOtpSentMsg(t('login.otp_sent_to', { phone: res.phone }))
+      const res = await api.requestOtp(cleanPhone)
+      const baseMsg = t('login.otp_sent_to', { phone: res.phone })
+      setOtpSentMsg(res.dev_code ? `${baseMsg} (Demo OTP: ${res.dev_code})` : baseMsg)
+      setOtpStep('verify')
+      setCooldown(30)
     } catch (err) {
-      setError(err.message || t('login.otpSendFailed'))
+      setError(formatErr(err, 'login.otpSendFailed'))
     } finally {
       setSendingOtp(false)
     }
   }
 
+  const handleSendOtp = async (e) => {
+    e.preventDefault()
+    await requestOtpNow()
+  }
+
   const handleVerifyOtp = async (e) => {
     e.preventDefault()
     setError('')
+    const cleanPhone = otpPhone.replace(/[\s()-]/g, '').trim()
     try {
-      const me = await loginWithOtp(otpPhone.trim(), otpCode.trim())
+      const me = await loginWithOtp(cleanPhone, otpCode.trim())
       onNavigate(homeFor(me.role))
     } catch (err) {
-      setError(err.message || t('login.otpVerifyFailed'))
+      setError(formatErr(err, 'login.otpVerifyFailed'))
     }
   }
 
+  const fillDemo = () => {
+    const demoUser =
+      roleTab === 'officer'
+        ? 'officer@sunehri.in'
+        : roleTab === 'farmer'
+          ? 'farmer@sunehri.in'
+          : 'buyer@sunehri.in'
+    setUsername(demoUser)
+  }
+
   const health = healthQuery.data
+  const showDemoBtn = USE_MOCK_FILL || Boolean(health?.demo_mode)
 
   return (
     <main className="relative min-h-screen w-full flex items-center justify-center p-4 overflow-hidden">
@@ -214,52 +250,68 @@ export default function Login({ onNavigate }) {
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              style={{ backgroundColor: 'var(--login-btn-primary)' }}
-              className="w-full h-[42px] mt-1 rounded-[8px] hover:brightness-90 disabled:opacity-60 text-white text-[14px] font-semibold shadow-xs transition-all"
-            >
-              {loading ? t('login.signing_in') : t('login.submit')}
-            </button>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                disabled={loading}
+                style={{ backgroundColor: 'var(--login-btn-primary)' }}
+                className="flex-1 h-[42px] rounded-[8px] hover:brightness-90 disabled:opacity-60 text-white text-[14px] font-semibold shadow-xs transition-all"
+              >
+                {loading ? t('login.signing_in') : t('login.submit')}
+              </button>
+              {showDemoBtn && (
+                <button
+                  type="button"
+                  onClick={fillDemo}
+                  className="h-[42px] px-3 rounded-[8px] border border-[#C6D1C3] bg-white/80 text-[#1D4D2B] text-xs font-semibold hover:bg-white"
+                >
+                  {t('login.demoLabel')}
+                </button>
+              )}
+            </div>
           </form>
-        ) : (
-          <div className="space-y-3.5">
-            <form onSubmit={handleSendOtp} className="space-y-1.5">
+        ) : otpStep === 'phone' ? (
+          <form onSubmit={handleSendOtp} className="space-y-3.5">
+            <div>
               <label
                 htmlFor="otp-phone"
-                className="block text-[13px] font-medium"
+                className="block text-[13px] font-medium mb-1.5"
                 style={{ color: 'var(--login-text-secondary)' }}
               >
                 {t('login.phone_label')}
               </label>
-              <div className="flex gap-2">
-                <input
-                  id="otp-phone"
-                  type="tel"
-                  autoComplete="tel"
-                  required
-                  value={otpPhone}
-                  onChange={(e) => setOtpPhone(e.target.value)}
-                  placeholder={t('login.phone_placeholder')}
-                  style={{
-                    backgroundColor: 'var(--login-input-bg)',
-                    borderColor: 'var(--login-input-border)',
-                    color: 'var(--login-text-primary)',
-                  }}
-                  className="flex-1 h-[42px] rounded-[8px] border px-3.5 text-[13.5px] placeholder-[#8B968E] focus:border-[#216E39] focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={sendingOtp}
-                  style={{ backgroundColor: 'var(--login-btn-primary)' }}
-                  className="h-[42px] px-4 rounded-[8px] text-white text-xs font-semibold whitespace-nowrap disabled:opacity-60"
-                >
-                  {sendingOtp ? '...' : t('login.send_otp')}
-                </button>
-              </div>
-            </form>
+              <input
+                id="otp-phone"
+                type="tel"
+                autoComplete="tel"
+                required
+                value={otpPhone}
+                onChange={(e) => setOtpPhone(e.target.value)}
+                placeholder={t('login.phone_placeholder')}
+                style={{
+                  backgroundColor: 'var(--login-input-bg)',
+                  borderColor: 'var(--login-input-border)',
+                  color: 'var(--login-text-primary)',
+                }}
+                className="w-full h-[42px] rounded-[8px] border px-3.5 text-[13.5px] placeholder-[#8B968E] focus:border-[#216E39] focus:outline-none"
+              />
+            </div>
 
+            <p className="text-[11px]" style={{ color: 'var(--login-text-muted)' }}>
+              {t('login.otpDevHelper')}
+            </p>
+
+            <button
+              type="submit"
+              disabled={sendingOtp}
+              style={{ backgroundColor: 'var(--login-btn-primary)' }}
+              className="w-full h-[42px] rounded-[8px] text-white text-[14px] font-semibold disabled:opacity-60"
+            >
+              {sendingOtp ? t('common.loading') : t('login.send_otp')}
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleVerifyOtp} className="space-y-3">
             {otpSentMsg && (
               <div className="flex items-center gap-2 rounded-[8px] bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-800">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
@@ -267,49 +319,68 @@ export default function Login({ onNavigate }) {
               </div>
             )}
 
-            <form onSubmit={handleVerifyOtp} className="space-y-3">
-              <div>
-                <label
-                  htmlFor="otp-input"
-                  className="block text-[13px] font-medium"
-                  style={{ color: 'var(--login-text-secondary)' }}
-                >
-                  {t('login.otp_label')}
-                </label>
-                <p id="otp-format-hint" className="text-[11px] mb-1.5" style={{ color: 'var(--login-text-muted)' }}>
-                  {t('login.otp_hint')}
-                </p>
-                <input
-                  id="otp-input"
-                  name="otp"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  pattern="\d{6}"
-                  maxLength={6}
-                  required
-                  aria-describedby="otp-format-hint"
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="000000"
-                  style={{
-                    backgroundColor: 'var(--login-input-bg)',
-                    borderColor: 'var(--login-input-border)',
-                    color: 'var(--login-text-primary)',
-                  }}
-                  className="w-full h-[42px] rounded-[8px] border px-3.5 text-center font-mono tracking-[0.35em] text-base focus:border-[#216E39] focus:outline-none"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={loading}
-                style={{ backgroundColor: 'var(--login-btn-primary)' }}
-                className="w-full h-[42px] rounded-[8px] text-white text-[14px] font-semibold disabled:opacity-60"
+            <div>
+              <label
+                htmlFor="otp-input"
+                className="block text-[13px] font-medium"
+                style={{ color: 'var(--login-text-secondary)' }}
               >
-                {loading ? t('login.signing_in') : t('login.verify_otp')}
+                {t('login.otp_label')}
+              </label>
+              <p id="otp-format-hint" className="text-[11px] mb-1.5" style={{ color: 'var(--login-text-muted)' }}>
+                {t('login.otp_hint')}
+              </p>
+              <input
+                id="otp-input"
+                name="otp"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="\d{6}"
+                maxLength={6}
+                required
+                aria-describedby="otp-format-hint"
+                value={otpCode}
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="000000"
+                style={{
+                  backgroundColor: 'var(--login-input-bg)',
+                  borderColor: 'var(--login-input-border)',
+                  color: 'var(--login-text-primary)',
+                }}
+                className="w-full h-[42px] rounded-[8px] border px-3.5 text-center font-mono tracking-[0.35em] text-base focus:border-[#216E39] focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              style={{ backgroundColor: 'var(--login-btn-primary)' }}
+              className="w-full h-[42px] rounded-[8px] text-white text-[14px] font-semibold disabled:opacity-60"
+            >
+              {loading ? t('login.signing_in') : t('login.verify_otp')}
+            </button>
+
+            <div className="flex items-center justify-between text-xs pt-1">
+              <button
+                type="button"
+                onClick={() => setOtpStep('phone')}
+                className="inline-flex items-center gap-1 font-medium text-[#2D3D32] hover:text-[#16231C]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('login.back')}</span>
               </button>
-            </form>
-          </div>
+
+              <button
+                type="button"
+                disabled={cooldown > 0 || sendingOtp}
+                onClick={requestOtpNow}
+                className="font-semibold text-[#216E39] disabled:opacity-50"
+              >
+                {cooldown > 0 ? t('login.resendCooldown', { sec: cooldown }) : t('login.resendOtp')}
+              </button>
+            </div>
+          </form>
         )}
 
         <div className="my-2.5 flex justify-center">
@@ -321,6 +392,7 @@ export default function Login({ onNavigate }) {
           onClick={() => {
             setError('')
             setOtpMode((v) => !v)
+            setOtpStep('phone')
           }}
           style={{
             backgroundColor: 'var(--login-input-bg)',
@@ -332,6 +404,15 @@ export default function Login({ onNavigate }) {
           <KeyRound className="h-4 w-4 text-[#216E39]" aria-hidden="true" />
           <span>{otpMode ? t('login.back_to_password') : t('login.otp_toggle')}</span>
         </button>
+
+        <div className="mt-3 text-center">
+          <Link
+            to="/register"
+            className="text-[12.5px] font-semibold text-[#216E39] hover:underline underline-offset-4"
+          >
+            {t('login.haveInvite')}
+          </Link>
+        </div>
 
         {/* Language switcher */}
         <LanguageSwitcher variant="light-links" className="mt-4" />

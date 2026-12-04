@@ -35,7 +35,29 @@
     "failed": "लॉग इन विफल रहा",
     "otpSendFailed": "OTP भेजने में विफल",
     "otpVerifyFailed": "OTP सत्यापन विफल रहा",
-    "villagesChip": "संगरूर और तरनतारन: 1,078 गाँव"
+    "villagesChip": "संगरूर और तरनतारन: 1,078 गाँव",
+    "resendOtp": "OTP पुनः भेजें",
+    "resendCooldown": "{{sec}} सेकंड में पुनः भेजें",
+    "back": "वापस",
+    "otpDevHelper": "डेवलपमेंट में OTP बैकएंड लॉग में प्रिंट होता है।",
+    "haveInvite": "आमंत्रण कोड है? पंजीकरण करें",
+    "demoLabel": "डेमो"
+  },
+  "register": {
+    "title": "आमंत्रण कोड से पंजीकरण",
+    "helper": "आमंत्रण कोड के लिए अपने ब्लॉक अधिकारी से पूछें।",
+    "inviteCodeLabel": "आमंत्रण कोड",
+    "inviteCodePlaceholder": "SUN-XXXXXX",
+    "nameLabel": "पूरा नाम",
+    "namePlaceholder": "अपना पूरा नाम दर्ज करें",
+    "contactHint": "फ़ोन नंबर और/या ईमेल दर्ज करें",
+    "phoneLabel": "फ़ोन नंबर",
+    "emailLabel": "ईमेल (वैकल्पिक)",
+    "passwordHint": "कम से कम 8 अक्षर, 1 अक्षर और 1 अंक ज़रूरी",
+    "languageLabel": "पसंदीदा भाषा",
+    "submit": "खाता बनाएं",
+    "submitting": "खाता बन रहा है...",
+    "backToLogin": "पहले से खाता है? लॉग इन करें"
   },
   "common": {
     "search": "गाँव या ID खोजें...",
@@ -398,7 +420,19 @@
     "generatingInvite": "बन रहा है...",
     "codePrefix": "कोड: {{code}}",
     "boundTo": "{{target}} से जुड़ा",
+    "expiresAt": "समाप्ति: {{time}}",
+    "searchVillagePlaceholder": "गाँव का नाम या ID खोजें...",
     "copyInviteAria": "आमंत्रण कोड कॉपी करें",
+    "createUserTitle": "नया उपयोगकर्ता बनाएं",
+    "createUserName": "पूरा नाम",
+    "createUserEmail": "ईमेल",
+    "createUserPhone": "फ़ोन (+91...)",
+    "createUserPassword": "पासवर्ड (कम से कम 8 अक्षर)",
+    "createUserRole": "भूमिका",
+    "createUserLanguage": "भाषा",
+    "createUserSubmit": "उपयोगकर्ता बनाएं",
+    "creatingUser": "बन रहा है...",
+    "userCreatedMsg": "{{role}} खाता #{{id}} ({{name}}) बन गया।",
     "notifLogTitle": "बहुभाषी संदेश लॉग",
     "colChannelLang": "माध्यम / भाषा",
     "colMessage": "संदेश",
@@ -490,6 +524,9 @@
     "period": "अवधि: {{period}}"
   },
   "errors": {
-    "generic": "अनुरोध विफल रहा"
+    "generic": "अनुरोध विफल रहा",
+    "cannotReachServer": "सर्वर से संपर्क नहीं हो पा रहा। कृपया जांचें कि बैकएंड चल रहा है।",
+    "rateLimited": "बहुत अधिक प्रयास। कृपया थोड़ी देर प्रतीक्षा करें और पुनः प्रयास करें।",
+    "forbidden": "आपको इस कार्रवाई की अनुमति नहीं है।"
   }
 }

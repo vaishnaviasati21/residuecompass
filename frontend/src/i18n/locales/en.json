@@ -35,7 +35,29 @@
     "failed": "Login failed",
     "otpSendFailed": "Failed to send OTP",
     "otpVerifyFailed": "OTP verification failed",
-    "villagesChip": "Sangrur & Tarn Taran: 1,078 villages"
+    "villagesChip": "Sangrur & Tarn Taran: 1,078 villages",
+    "resendOtp": "Resend OTP",
+    "resendCooldown": "Resend in {{sec}}s",
+    "back": "Back",
+    "otpDevHelper": "In development, the OTP is printed in the backend logs.",
+    "haveInvite": "Have an invite code? Register",
+    "demoLabel": "Demo"
+  },
+  "register": {
+    "title": "Register with Invite Code",
+    "helper": "Ask your block officer for an invite code.",
+    "inviteCodeLabel": "Invite Code",
+    "inviteCodePlaceholder": "SUN-XXXXXX",
+    "nameLabel": "Full Name",
+    "namePlaceholder": "Enter your full name",
+    "contactHint": "Provide phone number and/or email",
+    "phoneLabel": "Phone Number",
+    "emailLabel": "Email (Optional)",
+    "passwordHint": "Minimum 8 characters, at least 1 letter and 1 digit",
+    "languageLabel": "Preferred Language",
+    "submit": "Create Account",
+    "submitting": "Creating account...",
+    "backToLogin": "Already have an account? Log In"
   },
   "common": {
     "search": "Search village or ID...",
@@ -398,7 +420,19 @@
     "generatingInvite": "Generating...",
     "codePrefix": "Code: {{code}}",
     "boundTo": "Bound to {{target}}",
+    "expiresAt": "Expires: {{time}}",
+    "searchVillagePlaceholder": "Search village name or ID...",
     "copyInviteAria": "Copy invite code",
+    "createUserTitle": "Create User",
+    "createUserName": "Full Name",
+    "createUserEmail": "Email",
+    "createUserPhone": "Phone (+91...)",
+    "createUserPassword": "Password (min 8 chars)",
+    "createUserRole": "Role",
+    "createUserLanguage": "Language",
+    "createUserSubmit": "Create User",
+    "creatingUser": "Creating...",
+    "userCreatedMsg": "Created {{role}} account #{{id}} ({{name}}).",
     "notifLogTitle": "Multilingual Notification Log",
     "colChannelLang": "Channel / Lang",
     "colMessage": "Message",
@@ -490,6 +524,9 @@
     "period": "Period: {{period}}"
   },
   "errors": {
-    "generic": "Request failed"
+    "generic": "Request failed",
+    "cannotReachServer": "Cannot reach server. Please check that the backend is running.",
+    "rateLimited": "Too many attempts. Please wait a moment and try again.",
+    "forbidden": "You do not have permission for this action."
   }
 }
