@@ -1,6 +1,6 @@
 export const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1'
 export const USE_MOCK_FILL = String(import.meta.env.VITE_USE_MOCK_FILL ?? 'false').toLowerCase() === 'true'
-export const SHOW_API_HINTS = String(import.meta.env.VITE_SHOW_API_HINTS ?? 'true').toLowerCase() === 'true'
+export const SHOW_API_HINTS = String(import.meta.env.VITE_SHOW_API_HINTS ?? 'false').toLowerCase() === 'true'
 
 const ACCESS_KEY = 'sunehri_access_token'
 const REFRESH_KEY = 'sunehri_refresh_token'

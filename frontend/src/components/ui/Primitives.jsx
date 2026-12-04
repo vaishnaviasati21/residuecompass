@@ -10,6 +10,26 @@ export function ApiHint({ text }) {
   return <span className="text-xs font-normal text-[var(--text-muted)]">({text})</span>
 }
 
+export function Accordion({ title, defaultOpen = false, children, right = null }) {
+  const [open, setOpen] = useState(defaultOpen)
+  return (
+    <details
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="glass-panel p-4 group"
+    >
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-[var(--text-primary)]">
+        <span>{title}</span>
+        <div className="flex items-center gap-2">
+          {right}
+          <span className="text-xs text-[var(--text-muted)]">{open ? '▴' : '▾'}</span>
+        </div>
+      </summary>
+      <div className="mt-3 pt-3 border-t border-[var(--border-subtle)]/70">{children}</div>
+    </details>
+  )
+}
+
 export function Card({ title, hint = null, right = null, children, className = '' }) {
   return (
     <section className={`glass-panel p-4 flex flex-col gap-3 ${className}`}>

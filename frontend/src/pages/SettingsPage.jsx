@@ -19,7 +19,7 @@ export default function SettingsPage() {
   return (
     <SunehriShell title={t('settings.title')}>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-        <Card className="lg:col-span-6" title={t('settings.profileTitle')} hint="GET /auth/me">
+        <Card className="lg:col-span-6" title={t('settings.profileTitle')}>
           <div className="space-y-3 text-xs">
             <div className="flex items-center gap-3">
               <div className="h-12 w-12 rounded-full bg-[#163D27] border border-[#22C55E]/40 flex items-center justify-center text-[var(--accent-green)]">
@@ -35,17 +35,15 @@ export default function SettingsPage() {
 
             <div className="divide-y divide-[var(--border-subtle)]/60 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] px-3">
               <div className="py-2.5 flex justify-between">
-                <span className="text-[var(--text-muted)]">{t('settings.userId')}</span>
-                <span className="font-mono text-white">{user?.user_id || '—'}</span>
-              </div>
-              <div className="py-2.5 flex justify-between">
                 <span className="text-[var(--text-muted)]">{t('settings.villageScope')}</span>
                 <span className="font-semibold text-white">{user?.village_id || t('settings.allPilotVillages')}</span>
               </div>
-              <div className="py-2.5 flex justify-between">
-                <span className="text-[var(--text-muted)]">{t('settings.facilityScope')}</span>
-                <span className="font-semibold text-white">{user?.buyer_id || '—'}</span>
-              </div>
+              {user?.buyer_id && (
+                <div className="py-2.5 flex justify-between">
+                  <span className="text-[var(--text-muted)]">{t('settings.facilityScope')}</span>
+                  <span className="font-semibold text-white">{user.buyer_id}</span>
+                </div>
+              )}
             </div>
           </div>
         </Card>

@@ -8,23 +8,12 @@ import { Skeleton } from './components/ui/Feedback.jsx'
 
 const CommandCenter = lazy(() => import('./pages/officer/CommandCenter.jsx'))
 const VillageIntelligence = lazy(() => import('./pages/officer/VillageIntelligence.jsx'))
-const Predictions = lazy(() => import('./pages/officer/Predictions.jsx'))
-const EconomicsWhatIf = lazy(() => import('./pages/officer/EconomicsWhatIf.jsx'))
 const MatchOperations = lazy(() => import('./pages/officer/MatchOperations.jsx'))
 const BurnMonitoring = lazy(() => import('./pages/officer/BurnMonitoring.jsx'))
-const NotificationsPage = lazy(() => import('./pages/officer/NotificationsPage.jsx'))
 const OperationsPage = lazy(() => import('./pages/officer/OperationsPage.jsx'))
-const ProvenancePage = lazy(() => import('./pages/ProvenancePage.jsx'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx'))
 const FarmerHome = lazy(() => import('./pages/farmer/FarmerHome.jsx'))
-const FarmerEarningsPage = lazy(() => import('./pages/farmer/FarmerEarningsPage.jsx'))
 const BuyerPortal = lazy(() => import('./pages/buyer/BuyerPortal.jsx'))
-const BuyerSchedulePage = lazy(() =>
-  import('./pages/buyer/BuyerSecondaryPages.jsx').then((m) => ({ default: m.BuyerSchedulePage }))
-)
-const BuyerCapacityPage = lazy(() =>
-  import('./pages/buyer/BuyerSecondaryPages.jsx').then((m) => ({ default: m.BuyerCapacityPage }))
-)
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -81,42 +70,29 @@ export default function App() {
               <Route path="/login" element={<LoginRoute />} />
               <Route path="/register" element={<RegisterRoute />} />
 
-              {/* Officer Routes */}
+              {/* Officer Routes (5 main + Admin Tools) */}
               <Route path="/officer" element={<RequireRole roles={['officer']}><CommandCenter /></RequireRole>} />
               <Route path="/officer/villages" element={<RequireRole roles={['officer']}><VillageIntelligence /></RequireRole>} />
-              <Route path="/officer/predictions" element={<RequireRole roles={['officer']}><Predictions /></RequireRole>} />
-              <Route path="/officer/decisions" element={<RequireRole roles={['officer']}><EconomicsWhatIf /></RequireRole>} />
-              <Route path="/officer/economics" element={<RequireRole roles={['officer']}><EconomicsWhatIf /></RequireRole>} />
+              <Route path="/officer/predictions" element={<Navigate to="/officer/villages" replace />} />
+              <Route path="/officer/decisions" element={<Navigate to="/officer/villages" replace />} />
+              <Route path="/officer/economics" element={<Navigate to="/officer/villages" replace />} />
               <Route path="/officer/exchange" element={<RequireRole roles={['officer']}><MatchOperations /></RequireRole>} />
-              <Route path="/officer/matches" element={<RequireRole roles={['officer']}><MatchOperations /></RequireRole>} />
+              <Route path="/officer/matches" element={<Navigate to="/officer/exchange" replace />} />
               <Route path="/officer/burn" element={<RequireRole roles={['officer']}><BurnMonitoring /></RequireRole>} />
-              <Route path="/officer/notifications" element={<RequireRole roles={['officer']}><NotificationsPage /></RequireRole>} />
+              <Route path="/officer/notifications" element={<Navigate to="/officer/operations" replace />} />
               <Route path="/officer/operations" element={<RequireRole roles={['officer']}><OperationsPage /></RequireRole>} />
               <Route path="/officer/settings" element={<RequireRole roles={['officer']}><SettingsPage /></RequireRole>} />
 
-              {/* Farmer Routes (Predictions/Decisions/Villages/Exchange/Burn scoped or accessible) */}
+              {/* Farmer Routes (My Field + Settings only) */}
               <Route path="/farmer" element={<RequireRole roles={['farmer']}><FarmerHome /></RequireRole>} />
-              <Route path="/farmer/villages" element={<RequireRole roles={['farmer']}><VillageIntelligence /></RequireRole>} />
-              <Route path="/farmer/predictions" element={<RequireRole roles={['farmer']}><Predictions /></RequireRole>} />
-              <Route path="/farmer/decisions" element={<RequireRole roles={['farmer']}><EconomicsWhatIf /></RequireRole>} />
-              <Route path="/farmer/exchange" element={<RequireRole roles={['farmer']}><MatchOperations /></RequireRole>} />
-              <Route path="/farmer/burn" element={<RequireRole roles={['farmer']}><BurnMonitoring /></RequireRole>} />
-              <Route path="/farmer/earnings" element={<RequireRole roles={['farmer']}><FarmerEarningsPage /></RequireRole>} />
-              <Route path="/farmer/messages" element={<RequireRole roles={['farmer']}><NotificationsPage /></RequireRole>} />
               <Route path="/farmer/settings" element={<RequireRole roles={['farmer']}><SettingsPage /></RequireRole>} />
+              <Route path="/farmer/*" element={<Navigate to="/farmer" replace />} />
 
-              {/* Buyer Routes (Predictions & Decisions intentionally hidden) */}
+              {/* Buyer Routes (Supply Portal + Settings only) */}
               <Route path="/buyer" element={<RequireRole roles={['buyer']}><BuyerPortal /></RequireRole>} />
-              <Route path="/buyer/dashboard" element={<RequireRole roles={['buyer']}><CommandCenter /></RequireRole>} />
-              <Route path="/buyer/villages" element={<RequireRole roles={['buyer']}><VillageIntelligence /></RequireRole>} />
-              <Route path="/buyer/exchange" element={<RequireRole roles={['buyer']}><MatchOperations /></RequireRole>} />
-              <Route path="/buyer/burn" element={<RequireRole roles={['buyer']}><BurnMonitoring /></RequireRole>} />
-              <Route path="/buyer/schedule" element={<RequireRole roles={['buyer']}><BuyerSchedulePage /></RequireRole>} />
-              <Route path="/buyer/capacity" element={<RequireRole roles={['buyer']}><BuyerCapacityPage /></RequireRole>} />
-              <Route path="/buyer/notifications" element={<RequireRole roles={['buyer']}><NotificationsPage /></RequireRole>} />
               <Route path="/buyer/settings" element={<RequireRole roles={['buyer']}><SettingsPage /></RequireRole>} />
+              <Route path="/buyer/*" element={<Navigate to="/buyer" replace />} />
 
-              <Route path="/provenance" element={<RequireRole roles={['officer', 'farmer', 'buyer']}><ProvenancePage /></RequireRole>} />
               <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>
           </Suspense>

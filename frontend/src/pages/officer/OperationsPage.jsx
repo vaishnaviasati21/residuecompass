@@ -30,7 +30,6 @@ export default function OperationsPage() {
   const [demoResult, setDemoResult] = useState(null)
   const [err, setErr] = useState(null)
 
-  // Create User form state
   const [newName, setNewName] = useState('')
   const [newEmail, setNewEmail] = useState('')
   const [newPhone, setNewPhone] = useState('')
@@ -42,7 +41,7 @@ export default function OperationsPage() {
 
   const healthQ = useQuery({ queryKey: ['health'], queryFn: api.health, staleTime: 30_000 })
   const provQ = useQuery({ queryKey: ['provenance'], queryFn: api.provenance })
-  const notifQ = useQuery({ queryKey: ['ops-notifications'], queryFn: () => api.notifications({ limit: 20 }) })
+  const notifQ = useQuery({ queryKey: ['ops-notifications'], queryFn: () => api.notifications({ limit: 30 }) })
   const villagesQ = useQuery({
     queryKey: ['ops-villages', villageSearch],
     queryFn: () => api.villages({ search: villageSearch || undefined, limit: 100 }),
@@ -51,7 +50,7 @@ export default function OperationsPage() {
 
   const activeTarget =
     targetId ||
-    (inviteRole === 'farmer' ? villagesQ.data?.[0]?.village_id : buyersQ.data?.[0]?.buyer_id) ||
+    (inviteRole === 'farmer' ? villagesQ.data?.[0]?.village_id : buyersQ.data?.[0]?.id) ||
     ''
 
   const activeNewTarget =
@@ -59,7 +58,7 @@ export default function OperationsPage() {
     (newRole === 'farmer'
       ? villagesQ.data?.[0]?.village_id
       : newRole === 'buyer'
-        ? buyersQ.data?.[0]?.buyer_id
+        ? buyersQ.data?.[0]?.id
         : '') ||
     ''
 
@@ -126,9 +125,7 @@ export default function OperationsPage() {
     const runningIds = runs.filter((r) => r.status === 'running' || r.status === 'queued').map((r) => r.run_id)
     if (runningIds.length === 0) return undefined
     const timer = setInterval(async () => {
-      const updated = await Promise.all(
-        runningIds.map((id) => api.jobStatus(id).catch(() => null))
-      )
+      const updated = await Promise.all(runningIds.map((id) => api.jobStatus(id).catch(() => null)))
       setRuns((prev) =>
         prev.map((row) => {
           const hit = updated.find((u) => u && u.run_id === row.run_id)
@@ -145,6 +142,20 @@ export default function OperationsPage() {
     return Number.isFinite(ms) && ms >= 0 ? `${(ms / 1000).toFixed(1)}s` : '—'
   }
 
+  // Group duplicate notifications by channel+language+body+status
+  const groupedNotifs = []
+  const seenMap = new Map()
+  for (const n of notifQ.data?.items || []) {
+    const k = `${n.channel}|${n.language}|${n.body}|${n.status}`
+    if (seenMap.has(k)) {
+      seenMap.get(k).count += 1
+    } else {
+      const entry = { ...n, count: 1 }
+      seenMap.set(k, entry)
+      groupedNotifs.push(entry)
+    }
+  }
+
   const prov = provQ.data
 
   return (
@@ -152,8 +163,8 @@ export default function OperationsPage() {
       {err && <ErrorBanner error={err} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-        {/* Top Left: Background Jobs & Demo Loop */}
-        <Card className="lg:col-span-6" title={t('operations.jobsTitle')} hint="POST /jobs/run">
+        {/* Background Jobs & Demo Loop */}
+        <Card className="lg:col-span-6" title={t('operations.jobsTitle')}>
           <div className="flex flex-wrap gap-2">
             {JOBS.map((job) => (
               <button
@@ -183,9 +194,7 @@ export default function OperationsPage() {
           {demoResult && (
             <div className="rounded-xl border border-[var(--accent-green)]/40 bg-[#163D27]/40 p-3 text-xs space-y-1">
               <div className="font-bold text-[var(--accent-green-bright)]">{t('operations.demoCompleted')}</div>
-              <pre className="text-[11px] text-[var(--text-secondary)] overflow-x-auto">
-                {JSON.stringify(demoResult, null, 2)}
-              </pre>
+              <pre className="text-[11px] text-[var(--text-secondary)] overflow-x-auto">{JSON.stringify(demoResult, null, 2)}</pre>
             </div>
           )}
 
@@ -198,10 +207,7 @@ export default function OperationsPage() {
             ) : (
               <div className="space-y-2">
                 {runs.map((r) => (
-                  <div
-                    key={r.run_id}
-                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] px-3 py-2 text-xs space-y-1.5"
-                  >
+                  <div key={r.run_id} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] px-3 py-2 text-xs space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-bold text-white">{r.run_id}</span>
@@ -224,8 +230,8 @@ export default function OperationsPage() {
           </div>
         </Card>
 
-        {/* Top Right: Invite Code Generator */}
-        <Card className="lg:col-span-6 justify-between" title={t('operations.inviteTitle')} hint="POST /auth/invites">
+        {/* Invite Code Generator */}
+        <Card className="lg:col-span-6 justify-between" title={t('operations.inviteTitle')}>
           <div className="space-y-3 text-xs">
             <div className="flex items-center justify-between gap-3">
               <span className="text-[var(--text-muted)]">{t('operations.roleToggleLabel')}</span>
@@ -252,9 +258,7 @@ export default function OperationsPage() {
 
             {inviteRole === 'farmer' && (
               <div className="flex items-center justify-between gap-3">
-                <label htmlFor="invite-village-search" className="text-[var(--text-muted)] shrink-0">
-                  {t('common.search')}
-                </label>
+                <label htmlFor="invite-village-search" className="text-[var(--text-muted)] shrink-0">{t('common.search')}</label>
                 <input
                   id="invite-village-search"
                   type="search"
@@ -270,9 +274,7 @@ export default function OperationsPage() {
             )}
 
             <div className="flex items-center justify-between gap-3">
-              <label htmlFor="invite-target" className="text-[var(--text-muted)] shrink-0">
-                {t('operations.targetDropdownLabel')}
-              </label>
+              <label htmlFor="invite-target" className="text-[var(--text-muted)] shrink-0">{t('operations.targetDropdownLabel')}</label>
               <select
                 id="invite-target"
                 value={activeTarget}
@@ -282,21 +284,19 @@ export default function OperationsPage() {
                 {inviteRole === 'farmer'
                   ? (villagesQ.data || []).map((v) => (
                       <option key={v.village_id} value={v.village_id}>
-                        {v.village_id} ({v.village_name}, {v.district})
+                        {v.village_name} ({v.district} · {v.village_id})
                       </option>
                     ))
                   : (buyersQ.data || []).map((b) => (
-                      <option key={b.buyer_id} value={b.buyer_id}>
-                        {b.buyer_id} ({b.name})
+                      <option key={b.id} value={b.id}>
+                        {b.name} ({b.id})
                       </option>
                     ))}
               </select>
             </div>
 
             <div className="flex items-center justify-between gap-3">
-              <label htmlFor="invite-expiry" className="text-[var(--text-muted)] shrink-0">
-                {t('operations.expiryLabel')}
-              </label>
+              <label htmlFor="invite-expiry" className="text-[var(--text-muted)] shrink-0">{t('operations.expiryLabel')}</label>
               <select
                 id="invite-expiry"
                 value={expiresHours}
@@ -350,8 +350,8 @@ export default function OperationsPage() {
           </div>
         </Card>
 
-        {/* Create User Form (Officer Only) */}
-        <Card className="lg:col-span-12" title={t('operations.createUserTitle')} hint="POST /auth/register">
+        {/* Create User Form */}
+        <Card className="lg:col-span-12" title={t('operations.createUserTitle')}>
           {createdUserMsg && (
             <div className="flex items-center gap-2 rounded-xl border border-[#22C55E]/40 bg-[#163D27]/50 px-3 py-2 text-xs text-[#4ADE80]">
               <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -368,114 +368,52 @@ export default function OperationsPage() {
           >
             <div>
               <label htmlFor="cu-name" className="block text-[var(--text-muted)] mb-1">{t('operations.createUserName')}</label>
-              <input
-                id="cu-name"
-                type="text"
-                required
-                minLength={2}
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none"
-              />
+              <input id="cu-name" type="text" required minLength={2} value={newName} onChange={(e) => setNewName(e.target.value)} className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none" />
             </div>
-
             <div>
               <label htmlFor="cu-email" className="block text-[var(--text-muted)] mb-1">{t('operations.createUserEmail')}</label>
-              <input
-                id="cu-email"
-                type="email"
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
-                className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none"
-              />
+              <input id="cu-email" type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none" />
             </div>
-
             <div>
               <label htmlFor="cu-phone" className="block text-[var(--text-muted)] mb-1">{t('operations.createUserPhone')}</label>
-              <input
-                id="cu-phone"
-                type="tel"
-                value={newPhone}
-                onChange={(e) => setNewPhone(e.target.value)}
-                placeholder="+919876543210"
-                className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none"
-              />
+              <input id="cu-phone" type="tel" value={newPhone} onChange={(e) => setNewPhone(e.target.value)} placeholder="+919876543210" className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none" />
             </div>
-
             <div>
               <label htmlFor="cu-pw" className="block text-[var(--text-muted)] mb-1">{t('operations.createUserPassword')}</label>
-              <input
-                id="cu-pw"
-                type="password"
-                required
-                minLength={8}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none"
-              />
+              <input id="cu-pw" type="password" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none" />
             </div>
-
             <div>
               <label htmlFor="cu-role" className="block text-[var(--text-muted)] mb-1">{t('operations.createUserRole')}</label>
-              <select
-                id="cu-role"
-                value={newRole}
-                onChange={(e) => {
-                  setNewRole(e.target.value)
-                  setNewTargetId('')
-                }}
-                className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none"
-              >
+              <select id="cu-role" value={newRole} onChange={(e) => { setNewRole(e.target.value); setNewTargetId('') }} className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none">
                 <option value="farmer">{t('roles.farmer')}</option>
                 <option value="buyer">{t('roles.buyer')}</option>
                 <option value="officer">{t('roles.officer')}</option>
               </select>
             </div>
-
             <div>
               <label htmlFor="cu-lang" className="block text-[var(--text-muted)] mb-1">{t('operations.createUserLanguage')}</label>
-              <select
-                id="cu-lang"
-                value={newLang}
-                onChange={(e) => setNewLang(e.target.value)}
-                className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none"
-              >
+              <select id="cu-lang" value={newLang} onChange={(e) => setNewLang(e.target.value)} className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none">
                 <option value="en">English</option>
                 <option value="hi">हिन्दी</option>
                 <option value="pa">ਪੰਜਾਬੀ</option>
               </select>
             </div>
-
             {newRole !== 'officer' && (
               <div>
                 <label htmlFor="cu-target" className="block text-[var(--text-muted)] mb-1">{t('operations.targetDropdownLabel')}</label>
-                <select
-                  id="cu-target"
-                  value={activeNewTarget}
-                  onChange={(e) => setNewTargetId(e.target.value)}
-                  className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none"
-                >
+                <select id="cu-target" value={activeNewTarget} onChange={(e) => setNewTargetId(e.target.value)} className="w-full h-9 rounded-lg border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-white focus:outline-none">
                   {newRole === 'farmer'
                     ? (villagesQ.data || []).map((v) => (
-                        <option key={v.village_id} value={v.village_id}>
-                          {v.village_id} ({v.village_name})
-                        </option>
+                        <option key={v.village_id} value={v.village_id}>{v.village_name} ({v.village_id})</option>
                       ))
                     : (buyersQ.data || []).map((b) => (
-                        <option key={b.buyer_id} value={b.buyer_id}>
-                          {b.buyer_id} ({b.name})
-                        </option>
+                        <option key={b.id} value={b.id}>{b.name} ({b.id})</option>
                       ))}
                 </select>
               </div>
             )}
-
             <div className="flex items-end">
-              <button
-                type="submit"
-                disabled={createUserMut.isPending}
-                className="w-full h-9 inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--accent-green)] hover:bg-[#16A34A] px-4 text-xs font-extrabold text-[#07150D] disabled:opacity-60"
-              >
+              <button type="submit" disabled={createUserMut.isPending} className="w-full h-9 inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--accent-green)] hover:bg-[#16A34A] px-4 text-xs font-extrabold text-[#07150D] disabled:opacity-60">
                 <UserPlus className="h-4 w-4" aria-hidden="true" />
                 <span>{createUserMut.isPending ? t('operations.creatingUser') : t('operations.createUserSubmit')}</span>
               </button>
@@ -483,8 +421,8 @@ export default function OperationsPage() {
           </form>
         </Card>
 
-        {/* Bottom Left: Multilingual Notification Log */}
-        <Card className="lg:col-span-6" title={t('operations.notifLogTitle')} hint="GET /notifications">
+        {/* Grouped Multilingual Notification Log */}
+        <Card className="lg:col-span-6" title={t('operations.notifLogTitle')}>
           {notifQ.isLoading ? (
             <Skeleton className="h-48" />
           ) : (
@@ -498,17 +436,26 @@ export default function OperationsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)]/50">
-                  {(notifQ.data?.items || []).slice(0, 6).map((n) => (
-                    <tr key={n.notification_id}>
+                  {groupedNotifs.slice(0, 6).map((n) => (
+                    <tr key={n.id}>
                       <td className="py-2.5 pr-2 whitespace-nowrap">
                         <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent-green-bright)]">
                           <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>[{n.channel}] [{String(n.language).toUpperCase()}]</span>
+                          {n.count > 1 && (
+                            <span className="rounded bg-[#1A2E25] px-1.5 py-0.5 text-[10px] text-white">×{n.count}</span>
+                          )}
                         </span>
                       </td>
-                      <td className="py-2.5 pr-2 text-[var(--text-secondary)] max-w-xs truncate">{n.body}</td>
+                      <td className="py-2.5 pr-2 text-[var(--text-secondary)] max-w-xs">{n.body}</td>
                       <td className="py-2.5 text-right whitespace-nowrap">
-                        <StatusChip status={n.status} />
+                        {n.channel === 'log' ? (
+                          <span className="inline-flex items-center rounded-full border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-2.5 py-0.5 text-[11px] text-[var(--text-muted)]">
+                            {t('common.demoLogNotSent')}
+                          </span>
+                        ) : (
+                          <StatusChip status={n.status} />
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -518,25 +465,21 @@ export default function OperationsPage() {
           )}
         </Card>
 
-        {/* Bottom Right: Data Provenance & Model Caveats */}
-        <Card className="lg:col-span-6 justify-between" title={t('operations.provenanceTitle')} hint="GET /meta/provenance">
+        {/* Data Provenance & Model Caveats (renders prov.sources array cleanly) */}
+        <Card className="lg:col-span-6 justify-between" title={t('operations.provenanceTitle')}>
           {provQ.isLoading ? (
             <Skeleton className="h-48" />
           ) : (
             <div className="space-y-2.5">
-              <div className="divide-y divide-[var(--border-subtle)]/60 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] px-3">
-                {Object.entries(prov?.sources || {}).map(([key, val]) => (
-                  <div key={key} className="py-2.5 flex items-center justify-between gap-2 text-xs">
-                    <span className="font-medium text-white capitalize">{key.replace(/_/g, ' ')}</span>
-                    <DataSourceBadge
-                      source={
-                        String(val).toLowerCase().includes('sim')
-                          ? 'simulated'
-                          : String(val).toLowerCase().includes('model')
-                            ? 'model'
-                            : 'satellite'
-                      }
-                    />
+              <div className="space-y-2">
+                {(prov?.sources || []).map((src) => (
+                  <div key={src.name} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] p-3 space-y-1 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-white">{src.name}</span>
+                      <DataSourceBadge source={src.is_simulated ? 'simulated' : src.category} />
+                    </div>
+                    <div className="text-[11px] text-[var(--accent-amber)]">{src.period}</div>
+                    <p className="text-[11px] text-[var(--text-muted)] leading-snug">{src.limitations}</p>
                   </div>
                 ))}
               </div>

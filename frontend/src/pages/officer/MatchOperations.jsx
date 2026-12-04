@@ -5,10 +5,10 @@ import { SunehriShell } from '../../components/layout/SunehriShell.jsx'
 import { SatelliteMap } from '../../components/map/SatelliteMap.jsx'
 import { StatusChip } from '../../components/ui/Badges.jsx'
 import { EmptyState, ErrorBanner, Skeleton } from '../../components/ui/Feedback.jsx'
-import { Card, StageTracker } from '../../components/ui/Primitives.jsx'
+import { Accordion, Card, StageTracker } from '../../components/ui/Primitives.jsx'
 import { api } from '../../lib/api.js'
 import { useEnumLabel } from '../../lib/enums.js'
-import { formatINR, formatNumber, formatTonnes } from '../../lib/format.js'
+import { formatDate, formatINR, formatNumber, formatTonnes } from '../../lib/format.js'
 
 const STAGE_NEXT = {
   assigned: 'baled',
@@ -21,8 +21,6 @@ export default function MatchOperations() {
   const enumLabel = useEnumLabel()
   const qc = useQueryClient()
   const [statusFilter, setStatusFilter] = useState('')
-  const [stageFilter, setStageFilter] = useState('')
-  const [viewTab, setViewTab] = useState('matches')
   const [selectedId, setSelectedId] = useState(null)
   const [cancelTarget, setCancelTarget] = useState(null)
   const [actionErr, setActionErr] = useState(null)
@@ -35,11 +33,6 @@ export default function MatchOperations() {
   const buyersQ = useQuery({ queryKey: ['buyers'], queryFn: () => api.buyers() })
   const capQ = useQuery({ queryKey: ['buyers-capacity'], queryFn: api.buyersCapacity })
   const geoQ = useQuery({ queryKey: ['match-villages-geo'], queryFn: () => api.villagesGeoJson() })
-  const notifQ = useQuery({
-    queryKey: ['match-notifications'],
-    queryFn: () => api.notifications({ limit: 40 }),
-    enabled: viewTab === 'notifications',
-  })
 
   const invalidateAll = () => {
     setActionErr(null)
@@ -68,16 +61,18 @@ export default function MatchOperations() {
   })
 
   const sum = summaryQ.data
-  const rawMatches = matchesQ.data || []
-  const matches = stageFilter ? rawMatches.filter((m) => m.fulfilment_stage === stageFilter) : rawMatches
+  const matches = matchesQ.data || []
   const activeMatch = matches.find((m) => m.match_id === selectedId) || matches[0] || null
 
   const buyers = buyersQ.data || []
-  const buyerById = Object.fromEntries(buyers.map((b) => [b.buyer_id, b]))
+  const buyerById = Object.fromEntries(buyers.map((b) => [b.id, b]))
   const villageCoords = Object.fromEntries(
     (geoQ.data?.features || [])
       .filter((f) => Array.isArray(f.geometry?.coordinates))
       .map((f) => [f.properties.village_id, f.geometry.coordinates])
+  )
+  const villageNames = Object.fromEntries(
+    (geoQ.data?.features || []).map((f) => [f.properties.village_id, f.properties.village_name])
   )
 
   const mapPoints = [
@@ -97,18 +92,18 @@ export default function MatchOperations() {
             lat: villageCoords[activeMatch.village_id][1],
             color: '#F5B301',
             radius: 7,
-            label: activeMatch.village_id,
+            label: villageNames[activeMatch.village_id] || activeMatch.village_id,
           },
         ]
       : []),
   ]
 
   const routes = matches
-    .filter((m) => m.status !== 'CANCELLED' && villageCoords[m.village_id] && buyerById[m.buyer_id]?.location?.coordinates)
+    .filter((m) => m.status !== 'CANCELLED' && villageCoords[m.village_id] && buyerById[m.buyer?.id]?.location?.coordinates)
     .slice(0, 20)
     .map((m) => ({
       from: villageCoords[m.village_id],
-      to: buyerById[m.buyer_id].location.coordinates,
+      to: buyerById[m.buyer?.id].location.coordinates,
     }))
 
   return (
@@ -117,7 +112,7 @@ export default function MatchOperations() {
         <ErrorBanner error={actionErr || matchesQ.error} onRetry={matchesQ.refetch} />
       )}
 
-      {/* Top Summary Chips */}
+      {/* Summary & Status Filter */}
       <div className="glass-panel px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] px-3 py-1.5 font-semibold">
@@ -130,24 +125,9 @@ export default function MatchOperations() {
               {sum ? formatTonnes(sum.total_tonnes) : '—'} {t('common.estShort')}
             </strong>
           </span>
-          <span className="rounded-full border border-[#F5B301]/40 bg-[#3A2510] px-2.5 py-1 font-bold text-[#FCD34D] tabular-nums">
-            {enumLabel('matchStatus', 'PROPOSED')}: {sum?.by_status?.PROPOSED || 0}
-          </span>
-          <span className="rounded-full border border-[#22C55E]/40 bg-[#163D27] px-2.5 py-1 font-bold text-[#4ADE80] tabular-nums">
-            {enumLabel('matchStatus', 'CONFIRMED')}: {sum?.by_status?.CONFIRMED || 0}
-          </span>
-          <span className="rounded-full border border-[#38BDF8]/40 bg-[#122D3D] px-2.5 py-1 font-bold text-[#7DD3FC] tabular-nums">
-            {enumLabel('matchStatus', 'COMPLETED')}: {sum?.by_status?.COMPLETED || 0}
-          </span>
-          <span className="rounded-full border border-[#EF4444]/40 bg-[#3A1616] px-2.5 py-1 font-bold text-[#FCA5A5] tabular-nums">
-            {enumLabel('matchStatus', 'CANCELLED')}: {sum?.by_status?.CANCELLED || 0}
-          </span>
         </div>
-      </div>
 
-      {/* Filter & View Toggle Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex items-center gap-2 text-xs">
           <label htmlFor="match-status-filter" className="text-[var(--text-muted)]">{t('exchange.statusLabel')}</label>
           <select
             id="match-status-filter"
@@ -161,240 +141,165 @@ export default function MatchOperations() {
             <option value="COMPLETED">{enumLabel('matchStatus', 'COMPLETED')}</option>
             <option value="CANCELLED">{enumLabel('matchStatus', 'CANCELLED')}</option>
           </select>
-
-          <label htmlFor="match-stage-filter" className="text-[var(--text-muted)] ml-2">{t('exchange.stageLabel')}</label>
-          <select
-            id="match-stage-filter"
-            value={stageFilter}
-            onChange={(e) => setStageFilter(e.target.value)}
-            className="h-8 rounded-full border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3 text-xs text-white focus:outline-none"
-          >
-            <option value="">{t('exchange.allStages')}</option>
-            <option value="assigned">{enumLabel('stage', 'assigned')}</option>
-            <option value="baled">{enumLabel('stage', 'baled')}</option>
-            <option value="in_transit">{enumLabel('stage', 'in_transit')}</option>
-            <option value="delivered">{enumLabel('stage', 'delivered')}</option>
-          </select>
-        </div>
-
-        <div className="inline-flex rounded-full border border-[var(--border-pill)] bg-[var(--bg-subcard)] p-0.5 text-xs">
-          <button
-            type="button"
-            onClick={() => setViewTab('matches')}
-            className={`rounded-full px-3.5 py-1 font-semibold transition-colors ${
-              viewTab === 'matches' ? 'bg-[#1E6B43] text-white' : 'text-[var(--text-muted)] hover:text-white'
-            }`}
-          >
-            {t('exchange.tabMatches')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewTab('notifications')}
-            className={`rounded-full px-3.5 py-1 font-semibold transition-colors ${
-              viewTab === 'notifications' ? 'bg-[#1E6B43] text-white' : 'text-[var(--text-muted)] hover:text-white'
-            }`}
-          >
-            {t('exchange.tabNotifications')}
-          </button>
         </div>
       </div>
 
       {/* Main 12-Col Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-        <Card
-          className="lg:col-span-8"
-          title={viewTab === 'matches' ? t('exchange.activeMatchesTitle') : t('exchange.notificationLogTitle')}
-          hint={viewTab === 'matches' ? 'GET /matches' : 'GET /notifications'}
-        >
-          {viewTab === 'matches' ? (
-            matchesQ.isLoading ? (
-              <Skeleton className="h-64" />
-            ) : matches.length === 0 ? (
-              <EmptyState title={t('exchange.noMatchesEmpty')} />
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
-                      <th className="py-2 font-medium">{t('exchange.colMatchRoute')}</th>
-                      <th className="py-2 font-medium">{t('exchange.colVolumePrice')}</th>
-                      <th className="py-2 font-medium">{t('exchange.colEquipment')}</th>
-                      <th className="py-2 font-medium">{t('exchange.colStatus')}</th>
-                      <th className="py-2 font-medium">{t('exchange.colStage')}</th>
-                      <th className="py-2 font-medium text-right">{t('exchange.colActions')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border-subtle)]/50">
-                    {matches.map((m) => {
-                      const isSel = activeMatch?.match_id === m.match_id
-                      const nextStage = STAGE_NEXT[m.fulfilment_stage]
-                      return (
-                        <tr
-                          key={m.match_id}
-                          onClick={() => setSelectedId(m.match_id)}
-                          className={`cursor-pointer transition-colors ${
-                            isSel
-                              ? 'bg-[#163D27]/55 ring-1 ring-inset ring-[var(--accent-green)]'
-                              : 'hover:bg-[#14241D]/60'
-                          }`}
-                        >
-                          <td className="py-2.5 pr-2">
-                            <div className="font-bold text-white">{m.match_id}</div>
-                            <div className="text-[11px] text-[var(--text-secondary)]">
-                              {m.village_id} &rarr; {m.buyer_name || m.buyer_id} ({enumLabel('buyerType', m.buyer_type || 'OTHER')}, {m.distance_km} {t('common.kmUnit')})
-                            </div>
-                          </td>
-                          <td className="py-2.5 pr-2 tabular-nums whitespace-nowrap">
-                            <div className="font-semibold text-white">{formatNumber(m.tonnes, 0)} {t('common.tonnesUnit')}</div>
-                            <div className="text-[11px] text-[var(--text-muted)]">@ {formatINR(m.offered_price_per_tonne_inr)}{t('common.perTonne')}</div>
-                          </td>
-                          <td className="py-2.5 pr-2 text-[11px] text-[var(--text-secondary)] whitespace-nowrap">
-                            {m.baler_id || '—'} / {m.truck_id || '—'}
-                          </td>
-                          <td className="py-2.5 pr-2 whitespace-nowrap">
-                            <StatusChip status={m.status} />
-                          </td>
-                          <td className="py-2.5 pr-2 text-[11px] font-medium text-[var(--text-primary)] whitespace-nowrap">
-                            {enumLabel('stage', m.fulfilment_stage)}
-                          </td>
-                          <td className="py-2.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                            <div className="inline-flex items-center gap-1.5">
-                              {m.status === 'PROPOSED' && (
-                                <button
-                                  type="button"
-                                  onClick={() => confirmMut.mutate(m.match_id)}
-                                  disabled={confirmMut.isPending}
-                                  className="rounded-md bg-[#1F7A4A] hover:bg-[#18623B] px-2 py-1 text-[11px] font-semibold text-white"
-                                >
-                                  {t('exchange.btnConfirm')}
-                                </button>
-                              )}
-                              {m.status === 'CONFIRMED' && nextStage && (
-                                <button
-                                  type="button"
-                                  onClick={() => stageMut.mutate({ id: m.match_id, stage: nextStage })}
-                                  disabled={stageMut.isPending}
-                                  className="rounded-md bg-[#1F7A4A] hover:bg-[#18623B] px-2 py-1 text-[11px] font-semibold text-white"
-                                >
-                                  {t('exchange.btnAdvance')}
-                                </button>
-                              )}
-                              {(m.status === 'PROPOSED' || m.status === 'CONFIRMED') && (
-                                <button
-                                  type="button"
-                                  onClick={() => setCancelTarget(m)}
-                                  className="rounded-md bg-[#3A1616] border border-[#EF4444]/40 hover:bg-[#521D1D] px-2 py-1 text-[11px] font-semibold text-[#FCA5A5]"
-                                >
-                                  {t('exchange.btnCancel')}
-                                </button>
-                              )}
-                              {(m.status === 'COMPLETED' || m.status === 'CANCELLED') && (
-                                <span className="text-[11px] text-[var(--text-muted)] px-1">
-                                  {enumLabel('matchStatus', m.status)}
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )
-          ) : notifQ.isLoading ? (
-            <Skeleton className="h-48" />
+        {/* Left 7 cols: Match Cards */}
+        <Card className="lg:col-span-7" title={t('exchange.activeMatchesTitle')}>
+          {matchesQ.isLoading ? (
+            <Skeleton className="h-64" />
+          ) : matches.length === 0 ? (
+            <EmptyState title={t('exchange.noMatchesEmpty')} />
           ) : (
-            <div className="space-y-2 max-h-72 overflow-y-auto">
-              {(notifQ.data?.items || []).map((n) => (
-                <div key={n.notification_id} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] p-3 text-xs flex items-start justify-between gap-3">
-                  <div>
-                    <div className="font-semibold text-[var(--accent-green-bright)]">
-                      [{n.channel}] [{n.language}] · {n.village_id || n.match_id || '—'}
+            <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
+              {matches.map((m) => {
+                const isSel = activeMatch?.match_id === m.match_id
+                const nextStage = STAGE_NEXT[m.fulfilment_stage]
+                const buyerName = m.buyer?.name || m.buyer?.id || '—'
+                const vName = villageNames[m.village_id] || m.village_id
+                return (
+                  <div
+                    key={m.match_id}
+                    onClick={() => setSelectedId(m.match_id)}
+                    className={`cursor-pointer rounded-xl border p-3.5 transition-colors space-y-2 ${
+                      isSel
+                        ? 'bg-[#163D27]/55 border-[var(--accent-green)]'
+                        : 'bg-[var(--bg-subcard)] border-[var(--border-subtle)] hover:border-[var(--border-pill)]'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-bold text-white">
+                          {t('exchange.matchRouteLabel', { village: vName, buyer: buyerName })}
+                        </div>
+                        <div className="text-[11px] text-[var(--text-muted)]">
+                          {m.buyer?.type ? enumLabel('buyerType', m.buyer.type) : ''}
+                          {m.buyer?.distance_km != null ? ` · ${m.buyer.distance_km} ${t('common.kmUnit')}` : ''} ·{' '}
+                          {formatDate(m.pickup_date)}
+                        </div>
+                      </div>
+                      <StatusChip status={m.status} />
                     </div>
-                    <p className="text-[var(--text-secondary)] mt-0.5">{n.body}</p>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="tabular-nums text-[var(--text-secondary)]">
+                        <strong className="text-white">{formatNumber(m.tonnes, 0)} {t('common.tonnesUnit')}</strong> ·{' '}
+                        {m.price_per_tonne_inr != null
+                          ? `${formatINR(m.price_per_tonne_inr)}${t('common.perTonne')}`
+                          : t('common.pricePending')}{' '}
+                        · {t('exchange.netToFarmers')}{' '}
+                        <strong className="text-[var(--accent-amber)]">
+                          {m.net_to_farmers_inr != null ? formatINR(m.net_to_farmers_inr) : '—'}
+                        </strong>
+                      </div>
+
+                      <div className="inline-flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                        {m.status === 'PROPOSED' && (
+                          <button
+                            type="button"
+                            onClick={() => confirmMut.mutate(m.match_id)}
+                            disabled={confirmMut.isPending}
+                            className="rounded-md bg-[#1F7A4A] hover:bg-[#18623B] px-2.5 py-1 text-[11px] font-semibold text-white"
+                          >
+                            {t('exchange.btnConfirm')}
+                          </button>
+                        )}
+                        {m.status === 'CONFIRMED' && nextStage && (
+                          <button
+                            type="button"
+                            onClick={() => stageMut.mutate({ id: m.match_id, stage: nextStage })}
+                            disabled={stageMut.isPending}
+                            className="rounded-md bg-[#1F7A4A] hover:bg-[#18623B] px-2.5 py-1 text-[11px] font-semibold text-white"
+                          >
+                            {t('exchange.btnAdvance')}
+                          </button>
+                        )}
+                        {(m.status === 'PROPOSED' || m.status === 'CONFIRMED') && (
+                          <button
+                            type="button"
+                            onClick={() => setCancelTarget(m)}
+                            className="rounded-md bg-[#3A1616] border border-[#EF4444]/40 hover:bg-[#521D1D] px-2.5 py-1 text-[11px] font-semibold text-[#FCA5A5]"
+                          >
+                            {t('exchange.btnCancel')}
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  <StatusChip status={n.status} />
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </Card>
 
-        <Card className="lg:col-span-4" title={t('exchange.routeMapTitle')} hint={t('exchange.routeMapHint')}>
-          <SatelliteMap points={mapPoints} routes={routes} heightClass="h-[300px]" />
-          <div className="text-[11px] text-[var(--text-muted)]">{t('exchange.routeMapNote')}</div>
-        </Card>
+        {/* Right 5 cols: Map + Capacity */}
+        <div className="lg:col-span-5 space-y-3.5">
+          <Card title={t('exchange.routeMapTitle')}>
+            <SatelliteMap points={mapPoints} routes={routes} heightClass="h-[260px]" />
+            <div className="text-[11px] text-[var(--text-muted)]">{t('exchange.routeMapNote')}</div>
+          </Card>
+
+          <Card title={t('exchange.buyerCapTitle')}>
+            <div className="space-y-3">
+              {(capQ.data || []).map((b) => {
+                const cap = Number(b.capacity_t_per_day || 0)
+                const matched = Number(b.matched_tonnes || 0)
+                const pct = cap > 0 ? Math.min(100, Number(b.utilisation_pct) || 0) : null
+                return (
+                  <div key={b.buyer_id} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs gap-2">
+                      <span className="font-semibold text-white truncate">
+                        {b.name} {b.type ? <span className="text-[var(--text-muted)] font-normal">({enumLabel('buyerType', b.type)})</span> : null}
+                      </span>
+                      <span className="tabular-nums text-[var(--text-secondary)] shrink-0">
+                        {cap > 0
+                          ? `${formatNumber(matched, 0)} / ${formatNumber(cap, 0)} ${t('common.perDay')} (${pct}%)`
+                          : t('common.capacityNotSet')}
+                      </span>
+                    </div>
+                    {pct !== null && (
+                      <div className="h-2 rounded-full bg-[#08110D] border border-[var(--border-subtle)] overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${pct >= 80 ? 'bg-[var(--accent-amber)]' : 'bg-[var(--accent-green)]'}`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </Card>
+        </div>
       </div>
 
-      {/* Bottom 12-Col Grid: Stage Tracker + Buyer Capacity */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-        <Card
-          className="lg:col-span-8 justify-between"
-          title={t('exchange.trackerTitle')}
-          hint={activeMatch ? activeMatch.match_id : undefined}
-        >
-          {activeMatch ? (
-            <>
-              <StageTracker currentStage={activeMatch.fulfilment_stage} />
-              <div className="pt-2 border-t border-[var(--border-subtle)]/70 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span>
-                  {t('exchange.netToFarmers')}{' '}
-                  <strong className="text-[var(--accent-amber)] tabular-nums">
-                    {formatINR(activeMatch.net_to_farmers_inr)} {t('common.estShort')}
-                  </strong>
-                </span>
-                <span className="text-[var(--text-secondary)]">
-                  {activeMatch.saving_vs_burning_note ||
-                    t('exchange.estDiverted', { tonnes: formatNumber(activeMatch.tonnes, 0) })}{' '}
-                  {t('exchange.notVerifiedClaim')}
-                </span>
-              </div>
-            </>
-          ) : (
-            <EmptyState title={t('exchange.selectMatchEmpty')} />
-          )}
+      {/* Stage Tracker & Expandable Logistics Details */}
+      {activeMatch && (
+        <Card title={t('exchange.trackerTitle')}>
+          <StageTracker currentStage={activeMatch.fulfilment_stage} />
+          <Accordion title={t('exchange.logisticsDetails')}>
+            <div className="text-xs text-[var(--text-secondary)] flex flex-wrap gap-4">
+              <span>Baler: <strong className="text-white">{activeMatch.baler?.id || '—'}</strong></span>
+              <span>Truck: <strong className="text-white">{activeMatch.truck?.id || '—'}</strong></span>
+              <span>{t('exchange.notVerifiedClaim')}</span>
+            </div>
+          </Accordion>
         </Card>
+      )}
 
-        <Card className="lg:col-span-4" title={t('exchange.buyerCapTitle')} hint="GET /buyers/capacity">
-          <div className="space-y-3">
-            {(capQ.data || []).map((b) => {
-              const pct = Math.min(100, Number(b.utilisation_pct) || 0)
-              const isHigh = pct >= 80
-              return (
-                <div key={b.buyer_id} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs gap-2">
-                    <span className="font-semibold text-white truncate">
-                      {b.name} <span className="text-[var(--text-muted)] font-normal">({enumLabel('buyerType', b.buyer_type)})</span>
-                    </span>
-                    <span className="tabular-nums text-[var(--text-secondary)] shrink-0">
-                      {formatNumber(b.assigned_tonnes_per_day, 0)} / {formatNumber(b.capacity_tonnes_per_day, 0)} {t('common.perDay')} ({pct}%)
-                    </span>
-                  </div>
-                  <div className="h-2 rounded-full bg-[#08110D] border border-[var(--border-subtle)] overflow-hidden">
-                    <div
-                      className={`h-full rounded-full ${isHigh ? 'bg-[var(--accent-amber)]' : 'bg-[var(--accent-green)]'}`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </Card>
-      </div>
-
-      {/* In-page Cancel Confirmation Modal */}
+      {/* Cancel Modal */}
       {cancelTarget && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
           <div className="glass-panel max-w-sm w-full p-5 space-y-4">
             <h3 className="text-base font-bold text-white">
-              {t('exchange.cancelModalTitle', { id: cancelTarget.match_id })}
+              {t('exchange.cancelModalTitle', { id: villageNames[cancelTarget.village_id] || cancelTarget.village_id })}
             </h3>
             <p className="text-xs text-[var(--text-secondary)]">
               {t('exchange.cancelModalBody', {
-                village: cancelTarget.village_id,
-                buyer: cancelTarget.buyer_name || cancelTarget.buyer_id,
+                village: villageNames[cancelTarget.village_id] || cancelTarget.village_id,
+                buyer: cancelTarget.buyer?.name || cancelTarget.buyer?.id || '—',
               })}
             </p>
             <div className="flex justify-end gap-2">
