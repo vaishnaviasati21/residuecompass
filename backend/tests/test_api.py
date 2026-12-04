@@ -400,9 +400,16 @@ def test_alembic_upgrade_from_existing_db():
     from scripts.init_db import main as init_db_main
 
     init_db_main()
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+    from scripts.init_db import BACKEND_DIR, MIGRATIONS_DIR
+
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(MIGRATIONS_DIR / "alembic"))
+    expected_head = ScriptDirectory.from_config(cfg).get_current_head()
     with engine.connect() as conn:
         ver = conn.execute(text("SELECT version_num FROM alembic_version")).scalar()
-    assert ver == "0004_notification_idempotency"
+    assert ver == expected_head
 
 
 @requires_db

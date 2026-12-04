@@ -56,6 +56,8 @@ class Village(Base):
     geom: Mapped[Any] = mapped_column(Geometry("MULTIPOLYGON", srid=4326), nullable=False)
     centroid: Mapped[Any] = mapped_column(Geometry("POINT", srid=4326), nullable=True)
     paddy_area_ha: Mapped[float | None] = mapped_column(Numeric)
+    total_area_ha: Mapped[float | None] = mapped_column(Numeric)
+    data_source: Mapped[str] = mapped_column(Text, nullable=False, default="satellite")
 
 
 class NdviObservation(Base):
@@ -98,6 +100,7 @@ class FireDetection(Base):
     frp: Mapped[float | None] = mapped_column(Numeric)
     sat_confidence: Mapped[str | None] = mapped_column(Text)
     village_id: Mapped[str | None] = mapped_column(ForeignKey("villages.id"))
+    detection_id: Mapped[str | None] = mapped_column(Text)
 
 
 class BurnScar(Base):
@@ -108,6 +111,13 @@ class BurnScar(Base):
     detected_on: Mapped[date] = mapped_column(Date, nullable=False)
     area_ha: Mapped[float | None] = mapped_column(Numeric)
     geom: Mapped[Any] = mapped_column(Geometry("MULTIPOLYGON", srid=4326), nullable=True)
+    pre_nbr_mean: Mapped[float | None] = mapped_column(Numeric)
+    post_nbr_mean: Mapped[float | None] = mapped_column(Numeric)
+    dnbr_mean: Mapped[float | None] = mapped_column(Numeric)
+    burn_coverage_pct: Mapped[float | None] = mapped_column(Numeric)
+    evidence_tier: Mapped[str | None] = mapped_column(Text)
+    observation_type: Mapped[str | None] = mapped_column(Text)
+    data_source: Mapped[str] = mapped_column(Text, nullable=False, default="satellite")
 
 
 class Forecast(Base):
@@ -125,12 +135,15 @@ class Forecast(Base):
     harvest_earliest: Mapped[date | None] = mapped_column(Date)
     harvest_latest: Mapped[date | None] = mapped_column(Date)
     paddy_area_ha: Mapped[float | None] = mapped_column(Numeric)
+    total_area_ha: Mapped[float | None] = mapped_column(Numeric)
+    data_source: Mapped[str] = mapped_column(Text, nullable=False, default="satellite")
     straw_expected: Mapped[float] = mapped_column(Numeric, nullable=False)
     straw_low: Mapped[float | None] = mapped_column(Numeric)
     straw_high: Mapped[float | None] = mapped_column(Numeric)
     confidence_tag: Mapped[str] = mapped_column(Text, nullable=False)
     reasons: Mapped[Any] = mapped_column(JSONB, default=list)
-    model_version: Mapped[str | None] = mapped_column(Text)
+    model_version: Mapped[str] = mapped_column(Text, nullable=False, default="unknown")
+    data_source: Mapped[str] = mapped_column(Text, nullable=False, default="model")
     harvest_status: Mapped[str] = mapped_column(Text, nullable=False, default="GROWING")
     generated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
@@ -156,6 +169,7 @@ class Decision(Base):
     assumptions: Mapped[Any] = mapped_column(JSONB, nullable=False)
     confidence_tag: Mapped[str | None] = mapped_column(Text)
     confidence_reasons: Mapped[Any] = mapped_column(JSONB, default=list)
+    data_source: Mapped[str] = mapped_column(Text, nullable=False, default="model")
     generated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -176,6 +190,7 @@ class BurnEvent(Base):
     confidence_tag: Mapped[str] = mapped_column(Text, nullable=False)
     evidence: Mapped[Any] = mapped_column(JSONB)
     source: Mapped[str | None] = mapped_column(Text)
+    data_source: Mapped[str] = mapped_column(Text, nullable=False, default="satellite")
 
 
 class Buyer(Base):
@@ -192,6 +207,7 @@ class Buyer(Base):
     capacity_t_per_day: Mapped[float | None] = mapped_column(Numeric)
     price_per_tonne_inr: Mapped[float | None] = mapped_column(Numeric)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    data_source: Mapped[str] = mapped_column(Text, nullable=False, default="simulated")
 
 
 class Machine(Base):
@@ -203,6 +219,7 @@ class Machine(Base):
     capacity_t_per_day: Mapped[float | None] = mapped_column(Numeric)
     rate_per_tonne_inr: Mapped[float | None] = mapped_column(Numeric)
     available_from: Mapped[date | None] = mapped_column(Date)
+    data_source: Mapped[str] = mapped_column(Text, nullable=False, default="simulated")
 
 
 class Truck(Base):
@@ -213,6 +230,7 @@ class Truck(Base):
     capacity_t: Mapped[float | None] = mapped_column(Numeric)
     rate_per_km_inr: Mapped[float | None] = mapped_column(Numeric)
     available_from: Mapped[date | None] = mapped_column(Date)
+    data_source: Mapped[str] = mapped_column(Text, nullable=False, default="simulated")
 
 
 class Match(Base):
@@ -233,6 +251,7 @@ class Match(Base):
     price_per_tonne_inr: Mapped[float] = mapped_column(Numeric, nullable=False)
     net_to_farmers_inr: Mapped[float | None] = mapped_column(Numeric)
     status: Mapped[str] = mapped_column(Text, nullable=False, default="PROPOSED")
+    data_source: Mapped[str] = mapped_column(Text, nullable=False, default="simulated")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

@@ -33,3 +33,28 @@
 
 ### Environment Blocker Noted for DB-Gated Tests
 - Docker Desktop daemon (`dockerDesktopLinuxEngine`) was not running on the host (`failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine`). Once Docker Desktop is started, PostGIS 16 + Redis 7 will be launched to run the 19 DB-gated tests and Phase 1 ingestion.
+
+---
+
+## Phase 1: Real Data in the Database
+
+### Actions Completed
+1. **Alembic Migration (`0005_pipeline_schema_and_provenance.py`) & ORM Updates**:
+   - Added `data_source` provenance columns to `villages`, `forecasts`, `decisions`, `burn_events`, `matches`, `buyers`, `machines`, `trucks`, and `burn_scars`.
+   - Added `total_area_ha` on `villages`, `detection_id` on `fire_detections`, and Sentinel-2 dNBR fields on `burn_scars`.
+   - Added unique constraints/indexes for idempotent upserts (`forecasts(village_id, season, model_version)`, `decisions(village_id, forecast_id)`, `burn_events(village_id, detected_on, source)`, `burn_scars(village_id, detected_on)`, `fire_detections(detection_id)`) plus time/lookup indexes.
+2. **Pipeline Ingestion (`backend/scripts/ingest_pipeline_data.py`)**:
+   - Batched, transactional, idempotent loader for `data_pipeline/output/` (`villages.geojson`, `village_master_summary.csv`, `ndvi_observations.csv`, `weather_observations.csv`, `firms_fire_observations.csv`, `burn_evidence.csv`) with `--dry-run` and pilot count assertions.
+3. **Simulated Logistics Seeder (`backend/scripts/seed_reference_logistics.py`)**:
+   - Idempotently loads `buyers` (3), `machines` (3 balers), and `trucks` (4) from `residue_compass_economics.sample_data` with `data_source='simulated'`.
+4. **Single-Command Bootstrap (`backend/scripts/bootstrap_db.py`)**:
+   - Runs `migrate -> ingest -> seed logistics -> initial pipeline` (with `--skip-pipeline` option).
+   - Isolated `DEMO_MODE=true` seeders (`load_seed.py`, `002_seed.sql`) by tagging demo records with `data_source='sample'`.
+
+### Verification
+- **Dry-run (`scripts/ingest_pipeline_data.py --dry-run`)**:
+  - `villages_total=1078` (`Sangrur=585`, `Tarn Taran=493`), `ndvi_total=19404` (`ndvi_non_null=17331`), `weather_total=197274`, `firms_linked=1550` (`firms_villages=536`), `burn_scars_total=1078`.
+- **Idempotency re-run (`scripts/ingest_pipeline_data.py` + `scripts/seed_reference_logistics.py` run twice against `residue` DB)**:
+  - `ndvi=19404 (non-null=17331)`, `weather=197274`, `firms_linked=1550 (villages=536)`, `burn_scars=1078`, `buyers=3`, `machines=3`, `trucks=4` (zero duplicates).
+- **Backend API Tests (`pytest tests/test_api.py -v` with `TEST_DATABASE_URL`)**:
+  - **41 passed, 0 failed** (including `test_alembic_upgrade_from_existing_db` updated to dynamically verify Alembic `head`).

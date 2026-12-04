@@ -55,10 +55,10 @@ def main():
                 INSERT INTO forecasts
                 (village_id, season, harvest_expected, harvest_earliest, harvest_latest,
                  paddy_area_ha, straw_expected, straw_low, straw_high, confidence_tag,
-                 reasons, model_version, generated_at, harvest_status)
+                 reasons, model_version, data_source, generated_at, harvest_status)
                 VALUES
                 (:vid, :season, :he, :hea, :hl, :area, :se, :sl, :sh, :tag,
-                 CAST(:reasons AS jsonb), :mv, :gen, :hs)
+                 CAST(:reasons AS jsonb), :mv, 'sample', :gen, :hs)
             """), {
                 "vid": v["village_id"], "season": f["season"],
                 "he": date.fromisoformat(f["harvest"]["expected_date"]),
@@ -78,10 +78,10 @@ def main():
             conn.execute(text("""
                 INSERT INTO decisions
                 (village_id, per_tonne, best_option, break_even_price, price_low, price_high,
-                 assumptions, confidence_tag, confidence_reasons, generated_at)
+                 assumptions, confidence_tag, confidence_reasons, data_source, generated_at)
                 VALUES
                 (:vid, CAST(:pt AS jsonb), :best, :be, :pl, :ph,
-                 CAST(:ass AS jsonb), :tag, CAST(:reasons AS jsonb), :gen)
+                 CAST(:ass AS jsonb), :tag, CAST(:reasons AS jsonb), 'sample', :gen)
             """), {
                 "vid": vid, "pt": json.dumps(d["per_tonne_inr"]),
                 "best": d["best_option"], "be": d["break_even_price_per_tonne_inr"],
@@ -96,9 +96,9 @@ def main():
             conn.execute(text("""
                 INSERT INTO matches
                 (match_id, village_id, buyer_id, baler_id, truck_id, tonnes, pickup_date,
-                 price_per_tonne_inr, status, created_at, net_to_farmers_inr)
+                 price_per_tonne_inr, status, data_source, created_at, net_to_farmers_inr)
                 VALUES
-                (:id, :vid, :bid, :bal, :trk, :t, :pd, :price, :st, :ca, :net)
+                (:id, :vid, :bid, :bal, :trk, :t, :pd, :price, :st, 'sample', :ca, :net)
             """), {
                 "id": m["match_id"], "vid": m["village_id"], "bid": m["buyer"]["id"],
                 "bal": m["baler"]["id"], "trk": m["truck"]["id"], "t": m["tonnes"],
@@ -111,10 +111,10 @@ def main():
             lon, lat = b["location"]["coordinates"]
             conn.execute(text("""
                 INSERT INTO burn_events
-                (event_id, village_id, geom, detected_on, confidence_tag, evidence, source)
+                (event_id, village_id, geom, detected_on, confidence_tag, evidence, source, data_source)
                 VALUES
                 (:id, :vid, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326), :dt, :tag,
-                 CAST(:ev AS jsonb), :src)
+                 CAST(:ev AS jsonb), :src, 'sample')
             """), {
                 "id": b["event_id"], "vid": b["village_id"], "lon": lon, "lat": lat,
                 "dt": date.fromisoformat(b["detected_on"]), "tag": b["confidence"],
