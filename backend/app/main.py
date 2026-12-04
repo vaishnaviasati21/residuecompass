@@ -16,6 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
+from app.adapters.providers import BoundaryValidationError, ProviderUnavailableError
 from app.core.config import settings, validate_security_config
 from app.core.db import engine
 
@@ -117,6 +118,22 @@ def health():
     if db_status != "ok":
         return JSONResponse(status_code=503, content=body)
     return body
+
+
+@app.exception_handler(ProviderUnavailableError)
+async def _provider_unavailable_handler(_request: Request, exc: ProviderUnavailableError):
+    return JSONResponse(
+        status_code=503,
+        content={"detail": {"error": {"code": "PROVIDER_UNAVAILABLE", "message": str(exc), "field": None}}},
+    )
+
+
+@app.exception_handler(BoundaryValidationError)
+async def _boundary_validation_handler(_request: Request, exc: BoundaryValidationError):
+    return JSONResponse(
+        status_code=422,
+        content={"detail": {"error": {"code": "VALIDATION_ERROR", "message": str(exc), "field": exc.field}}},
+    )
 
 
 # ── Global error handler for Pydantic validation ──────────────────────────
