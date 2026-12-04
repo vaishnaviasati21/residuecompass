@@ -28,6 +28,7 @@ from sqlalchemy import text
 
 from app.core.config import settings
 from app.core.db import engine
+from app.core.security import mask_phone
 from app.notifier.templates import render_message
 
 logger = logging.getLogger("notifier")
@@ -145,7 +146,7 @@ def _send_twilio(to_number: str, body: str, whatsapp: bool = False) -> Optional[
         return msg.sid
     except Exception:
         logger.exception(
-            "Twilio send failed (to=%s, whatsapp=%s)", to_number, whatsapp
+            "Twilio send failed (to=%s, whatsapp=%s)", mask_phone(to_number), whatsapp
         )
         return None
 

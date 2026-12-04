@@ -104,3 +104,24 @@
 
 ### Verification
 - **Backend Tests (`pytest tests/ -v`)**: **53 passed, 0 failed**.
+
+---
+
+## Phase 4: Security Hardening
+
+### Actions Completed
+1. **Controlled Onboarding (`backend/app/api/v1/auth.py`, `0007_auth_invites.py`, `backend/app/core/otp.py`)**:
+   - Kept `POST /auth/register` officer-only and added `POST /auth/invites` (officer-issued invite codes bound to `village_id` or `buyer_id`) + `POST /auth/register-invite` (single-use redemption; callers cannot self-claim `village_id`/`buyer_id`).
+   - Added pluggable `OTPProvider` (`LogOTPProvider` masking phone numbers) with `POST /auth/otp/request` and `POST /auth/otp/verify`.
+2. **PyJWT, Refresh Tokens, Revocation & Rate Limiting (`backend/app/core/security.py`, `rate_limit.py`)**:
+   - Replaced `python-jose` with `PyJWT==2.15.1` (`iss`, `aud`, `jti`, `iat`, `exp`, `token_type`).
+   - Shortened access token default to 60 minutes, added 7-day refresh tokens (`POST /auth/refresh` with rotation), and Redis-backed JTI revocation denylist (`POST /auth/logout`).
+   - Added Redis-backed rate limiting (HTTP 429 + `Retry-After`) on login, invite registration, and OTP endpoints; constant-time dummy bcrypt verify for unknown users; password strength policy (min 8 chars, letter + digit).
+3. **HTTP Hardening & PII Masking (`backend/app/core/middleware.py`, `main.py`, `notifier/sender.py`)**:
+   - Added `RequestIDMiddleware` (`X-Request-ID`), `SecurityHeadersMiddleware` (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `CSP frame-ancestors 'none'`, `HSTS`), `MaxBodySizeMiddleware` (413 over 2 MiB), `TrustedHostMiddleware` (when `ALLOWED_HOSTS` set), and tightened CORS methods/headers.
+   - Masked phone numbers in auth and Twilio logs via `mask_phone()`.
+
+### Verification
+- **Backend Tests (`pytest tests/ -v`)**: **74 passed, 0 failed** (including full RBAC/IDOR matrix, invite-code single-use, refresh rotation, logout revocation, rate limiting, security headers, and 413 body limit).
+- **Dependency Audit (`pip-audit -r backend/requirements.txt`)**: **No known vulnerabilities found**.
+- **Lint (`ruff check backend/app`)**: **0 errors**.

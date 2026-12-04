@@ -14,7 +14,6 @@ from app.adapters.providers import (
     MatchingProvider,
     ProviderUnavailableError,
 )
-from app.core.config import settings
 
 
 def _import_economics():

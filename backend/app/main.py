@@ -13,12 +13,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.adapters.providers import BoundaryValidationError, ProviderUnavailableError
 from app.core.config import settings, validate_security_config
 from app.core.db import engine
+from app.core.middleware import MaxBodySizeMiddleware, RequestIDMiddleware, SecurityHeadersMiddleware
 
 # Routers
 from app.api.v1 import (
@@ -78,9 +80,16 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
 )
+app.add_middleware(MaxBodySizeMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(RequestIDMiddleware)
+if not settings.DEMO_MODE and settings.ALLOWED_HOSTS.strip() not in ("", "*"):
+    hosts = [h.strip() for h in settings.ALLOWED_HOSTS.split(",") if h.strip()]
+    if hosts:
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
 
 # ── Routers ───────────────────────────────────────────────────────────────
 PREFIX = "/api/v1"

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import CurrentUser, OfficerUser
-from app.schemas.notification import NotificationList, NotificationOut
+from app.schemas.notification import NotificationList
 from app.notifier.sender import send_notification_for_match
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])

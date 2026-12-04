@@ -25,7 +25,13 @@ class Settings(BaseSettings):
     # Must be set via environment / .env (min 32 chars in production).
     SECRET_KEY: str = ""
     JWT_ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 8   # 8 hours
+    JWT_ISSUER: str = "sunehri-api"
+    JWT_AUDIENCE: str = "sunehri-clients"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60       # 1 hour
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    OTP_PROVIDER: str = "log"                   # log | twilio
+    ALLOWED_HOSTS: str = "*"
+    MAX_REQUEST_BODY_BYTES: int = 2 * 1024 * 1024  # 2 MiB
 
     # ── Feature flags ────────────────────────────────────────────────────────
     # When True the API allows demo endpoints; production must set DEMO_MODE=false.

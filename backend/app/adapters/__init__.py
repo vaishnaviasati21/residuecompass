@@ -18,7 +18,8 @@ class MockForecastProvider:
 class RealForecastProvider:
     """Calls the ML module. Only used when DEMO_MODE=false."""
     def get(self, village_id: str):
-        import sys, os
+        import sys
+        import os
         sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../../ml"))
         try:
             from predict import predict_village  # type: ignore
@@ -41,7 +42,8 @@ class MockDecisionProvider:
 
 class RealDecisionProvider:
     def get(self, village_id: str, assumptions=None):
-        import sys, os
+        import sys
+        import os
         sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../../economics"))
         try:
             from decide import decide  # type: ignore
