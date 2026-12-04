@@ -69,8 +69,12 @@ export default function BurnMonitoring() {
       )
     : rawEvents
 
-  const activeEvent = events.find((e) => e.event_id === selectedEventId) || events[0] || null
+  const activeEvent = events.find((e) => e.event_id === selectedEventId) || null
   const sum = summaryQ.data
+
+  const isAnomaly = (ev) =>
+    (ev.confidence !== 'LOW' && (Number(ev.evidence?.fire_points || 0) === 0 || Number(ev.evidence?.burn_area_ha || 0) > 200)) ||
+    String(ev.detected_on || '').startsWith('2026')
 
   const points = events
     .filter((ev) => Array.isArray(ev.location?.coordinates))
@@ -193,7 +197,14 @@ export default function BurnMonitoring() {
                           }`}
                         >
                           <td className="py-2 font-semibold text-white">
-                            <div>{villageNames[ev.village_id] || ev.village_id}</div>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span>{villageNames[ev.village_id] || ev.village_id}</span>
+                              {isAnomaly(ev) && (
+                                <span className="rounded-full bg-[#3A2510] border border-[#F5B301]/40 px-1.5 py-0.5 text-[9px] font-semibold text-[#FCD34D]">
+                                  {t('common.checkData')}
+                                </span>
+                              )}
+                            </div>
                             <div className="text-[10px] text-[var(--text-muted)] font-normal">{ev.village_id}</div>
                           </td>
                           <td className="py-2 tabular-nums text-[var(--text-secondary)] whitespace-nowrap">
@@ -253,8 +264,13 @@ export default function BurnMonitoring() {
                 <div className="text-sm font-bold text-white">
                   {villageNames[activeEvent.village_id] || activeEvent.village_id}
                 </div>
-                <div className="text-xs text-[var(--text-muted)]">
-                  {formatDate(activeEvent.detected_on)} · {activeEvent.source || t('burn.defaultSource')}
+                <div className="text-xs text-[var(--text-muted)] flex flex-wrap items-center gap-2">
+                  <span>{formatDate(activeEvent.detected_on)} · {activeEvent.source || t('burn.defaultSource')}</span>
+                  {String(activeEvent.detected_on || '').startsWith('2026') && (
+                    <span className="rounded-full bg-[#3A2510] border border-[#F5B301]/40 px-2 py-0.5 text-[10px] font-semibold text-[#FCD34D]">
+                      {t('common.outsideSeason')}
+                    </span>
+                  )}
                 </div>
                 <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] p-3 text-xs text-[var(--text-primary)] leading-relaxed">
                   {t('burn.plainSummary', {

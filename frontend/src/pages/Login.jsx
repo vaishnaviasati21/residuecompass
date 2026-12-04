@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, Eye, EyeOff, KeyRound, AlertCircle, CheckCircle2, ArrowLeft } from 'lucide-react'
+import { Eye, EyeOff, KeyRound, AlertCircle, CheckCircle2, ArrowLeft } from 'lucide-react'
 import heroBg from '../assets/hero.png'
 import { SunehriLogo } from '../components/ui/SunehriLogo.jsx'
 import { LanguageSwitcher } from '../components/LanguageSwitcher.jsx'
@@ -383,9 +383,7 @@ export default function Login({ onNavigate }) {
           </form>
         )}
 
-        <div className="my-2.5 flex justify-center">
-          <ChevronDown className="h-4 w-4" style={{ color: 'var(--login-text-muted)' }} aria-hidden="true" />
-        </div>
+        <div className="mt-3" />
 
         <button
           type="button"

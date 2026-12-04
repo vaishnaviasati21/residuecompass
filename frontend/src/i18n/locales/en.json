@@ -93,7 +93,13 @@
     "pricePending": "Price pending",
     "capacityNotSet": "Capacity not set",
     "demoLogNotSent": "Demo log – not sent",
-    "sampleBadge": "Sample"
+    "sampleBadge": "Sample",
+    "showSampleData": "Show sample data",
+    "overCapacity": "Over capacity",
+    "outsideSeason": "Outside Kharif 2025",
+    "checkData": "Check data",
+    "proposedConfirmed": "Proposed: {{proposed}} t / Confirmed: {{confirmed}} t",
+    "allDistrictsSimple": "All districts"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -412,7 +418,7 @@
     "colReviewStatus": "Review Status",
     "evidencePtsHa": "{{pts}} pts · {{ha}} ha",
     "reviewPanelTitle": "Evidence & Officer Review Panel",
-    "selectEventEmpty": "Select an event from the feed",
+    "selectEventEmpty": "Select an event from the list to inspect evidence and review it.",
     "forEvent": "For Event:",
     "sourceLabel": "Source:",
     "defaultSource": "NASA FIRMS + Sentinel-2 L2A",

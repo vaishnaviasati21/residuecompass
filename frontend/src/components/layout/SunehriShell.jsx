@@ -86,9 +86,6 @@ export function SunehriShell({
           <div className="mt-1 text-[19px] font-extrabold tracking-[0.06em] text-[var(--accent-green-bright)] leading-none">
             {t('brand')}
           </div>
-          <div className="mt-1 text-[10px] text-[var(--text-muted)] tracking-wide">
-            {t('tagline')}
-          </div>
         </div>
 
         <nav aria-label="Primary" className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
@@ -131,41 +128,24 @@ export function SunehriShell({
           })}
         </nav>
 
-        {/* Bottom Admin Tools (Officer only) + Tagline */}
-        <div className="border-t border-[var(--border-subtle)]/70">
-          {role === 'officer' && (
-            <div className="px-3 pt-2.5">
-              <NavLink
-                to="/officer/operations"
-                className={({ isActive }) =>
-                  `flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                    isActive
-                      ? 'bg-[#163D27] text-white'
-                      : 'text-[var(--text-muted)] hover:bg-[#14241D] hover:text-white'
-                  }`
-                }
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{t('nav.operations')}</span>
-              </NavLink>
-            </div>
-          )}
-          <div className="relative h-16 overflow-hidden px-4 py-2.5 flex items-center justify-center text-center">
-            <img
-              src={heroBg}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-0 h-full w-full object-cover opacity-15"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-t from-[var(--bg-sidebar)] via-[var(--bg-sidebar)]/80 to-transparent"
-            />
-            <p className="relative z-10 text-[11px] leading-snug text-[#7C9487]">
-              {t('footerTagline')}
-            </p>
+        {/* Bottom Admin Tools (Officer only) */}
+        {role === 'officer' && (
+          <div className="border-t border-[var(--border-subtle)]/70 p-3">
+            <NavLink
+              to="/officer/operations"
+              className={({ isActive }) =>
+                `flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                  isActive
+                    ? 'bg-[#163D27] text-white'
+                    : 'text-[var(--text-muted)] hover:bg-[#14241D] hover:text-white'
+                }`
+              }
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('nav.operations')}</span>
+            </NavLink>
           </div>
-        </div>
+        )}
       </aside>
 
       {/* Main Content Area */}
@@ -209,9 +189,9 @@ export function SunehriShell({
                       onChange={(e) => onDistrictChange(e.target.value)}
                       className="h-9 rounded-full border border-[var(--border-pill)] bg-[#101C17]/85 px-3 text-xs text-[var(--text-primary)] focus:border-[var(--accent-green)] focus:outline-none"
                     >
-                      <option value="">{t('common.all_districts')}</option>
-                      <option value="Sangrur">{t('common.sangrurCount')}</option>
-                      <option value="Tarn Taran">{t('common.tarnTaranCount')}</option>
+                      <option value="">{t('common.allDistrictsSimple')}</option>
+                      <option value="Sangrur">{t('common.sangrur')}</option>
+                      <option value="Tarn Taran">{t('common.tarnTaran')}</option>
                     </select>
                   )}
                 </>
@@ -252,9 +232,7 @@ export function SunehriShell({
 
             {/* Right status & user controls */}
             <div className="flex items-center gap-2 flex-wrap">
-              {(role === 'farmer' || role === 'buyer') && (
-                <LanguageSwitcher variant="pill" />
-              )}
+              <LanguageSwitcher variant="pill" />
 
               <span className="inline-flex items-center gap-1.5 h-9 rounded-full border border-[#22C55E]/35 bg-[#133322]/90 px-3 text-xs font-semibold text-[#D7F7E3]">
                 <span
@@ -268,7 +246,7 @@ export function SunehriShell({
               {health?.demo_mode && (
                 <span className="inline-flex items-center gap-1.5 h-9 rounded-full border border-[#FF8A1F]/40 bg-[#3A2210]/90 px-3 text-xs font-semibold text-[#FCD34D]">
                   <span className="h-2 w-2 rounded-full bg-[var(--accent-orange)]" />
-                  <span>{t('topbar.demoModeActive')}</span>
+                  <span>{t('login.demo_mode')}</span>
                 </span>
               )}
 

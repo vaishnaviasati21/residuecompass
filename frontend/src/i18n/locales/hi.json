@@ -93,7 +93,13 @@
     "pricePending": "मूल्य तय होना बाकी",
     "capacityNotSet": "क्षमता सेट नहीं",
     "demoLogNotSent": "डेमो लॉग – भेजा नहीं गया",
-    "sampleBadge": "नमूना"
+    "sampleBadge": "नमूना",
+    "showSampleData": "नमूना डेटा दिखाएं",
+    "overCapacity": "क्षमता से अधिक",
+    "outsideSeason": "खरीफ 2025 से बाहर",
+    "checkData": "डेटा जांचें",
+    "proposedConfirmed": "प्रस्तावित: {{proposed}} टन / पक्का: {{confirmed}} टन",
+    "allDistrictsSimple": "सभी जिले"
   },
   "nav": {
     "dashboard": "डैशबोर्ड",
@@ -412,7 +418,7 @@
     "colReviewStatus": "समीक्षा स्थिति",
     "evidencePtsHa": "{{pts}} बिंदु · {{ha}} हेक्टेयर",
     "reviewPanelTitle": "साक्ष्य और अधिकारी समीक्षा",
-    "selectEventEmpty": "सूची से कोई घटना चुनें",
+    "selectEventEmpty": "साक्ष्य देखने और समीक्षा करने के लिए सूची से कोई घटना चुनें।",
     "forEvent": "घटना:",
     "sourceLabel": "स्रोत:",
     "defaultSource": "NASA FIRMS + Sentinel-2 L2A",

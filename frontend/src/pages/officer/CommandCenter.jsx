@@ -3,12 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { BarChart, Bar, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Flame, Handshake, Info, Sprout } from 'lucide-react'
+import { Flame, Handshake, Sprout } from 'lucide-react'
 import { SunehriShell } from '../../components/layout/SunehriShell.jsx'
 import { SatelliteMap } from '../../components/map/SatelliteMap.jsx'
 import { StatusChip } from '../../components/ui/Badges.jsx'
 import { ErrorBanner, Skeleton } from '../../components/ui/Feedback.jsx'
-import { Accordion, Card, KpiCard, RadialGauge } from '../../components/ui/Primitives.jsx'
+import { Accordion, Card, KpiCard } from '../../components/ui/Primitives.jsx'
 import { api } from '../../lib/api.js'
 import { useEnumLabel } from '../../lib/enums.js'
 import { formatNumber, formatTonnes } from '../../lib/format.js'
@@ -54,11 +54,18 @@ export default function CommandCenter() {
 
   const top5Action = [...(filteredGeo?.features || [])]
     .map((f) => f.properties)
-    .filter((v) => !confirmedVillages.has(v.village_id))
+    .filter((v) => !confirmedVillages.has(v.village_id) && (v.harvest_status === 'READY_SOON' || v.harvest_status === 'HARVESTED'))
     .sort((a, b) => Number(b.expected_straw_tonnes || 0) - Number(a.expected_straw_tonnes || 0))
     .slice(0, 5)
 
-  const burnFreePct = summary ? Math.round(summary.burn_free_share * 1000) / 10 : 0
+  const allMatches = matchesQ.data || []
+  const proposedTonnes = allMatches
+    .filter((m) => m.status === 'PROPOSED')
+    .reduce((s, m) => s + Number(m.tonnes || 0), 0)
+  const confirmedTonnes = allMatches
+    .filter((m) => m.status === 'CONFIRMED' || m.status === 'COMPLETED')
+    .reduce((s, m) => s + Number(m.tonnes || 0), 0)
+
   const pendingAlerts = burnSum?.by_review_status?.pending ?? burnSum?.total_events ?? 0
 
   return (
@@ -70,12 +77,6 @@ export default function CommandCenter() {
       provenanceKey="topbar.provenanceModel"
     >
       {summaryQ.error && <ErrorBanner error={summaryQ.error} onRetry={summaryQ.refetch} />}
-
-      {/* Pilot replay banner */}
-      <div className="rounded-xl border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3.5 py-2 flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-        <Info className="h-3.5 w-3.5 text-[var(--accent-blue)] shrink-0" aria-hidden="true" />
-        <span>{t('dashboard.pilotReplayBanner')}</span>
-      </div>
 
       {/* Row 1: 3 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
@@ -96,8 +97,12 @@ export default function CommandCenter() {
         <KpiCard
           icon={Handshake}
           tone="blue"
-          value={summary ? formatTonnes(summary.tonnes_matched) : <Skeleton className="h-7 w-16" />}
+          value={formatTonnes(confirmedTonnes)}
           label={t('dashboard.strawMatched')}
+          footnote={t('common.proposedConfirmed', {
+            proposed: formatNumber(proposedTonnes, 0),
+            confirmed: formatNumber(confirmedTonnes, 0),
+          })}
           badge={
             <span className="inline-block rounded-full bg-[#163D27] border border-[#22C55E]/30 px-2 py-0.5 text-[10px] font-semibold text-[#4ADE80]">
               {matchSum ? t('dashboard.confirmedBadge', { count: matchSum.by_status?.CONFIRMED || 0 }) : enumLabel('badges', 'simulated')}
@@ -212,23 +217,6 @@ export default function CommandCenter() {
               </BarChart>
             </ResponsiveContainer>
           )}
-        </div>
-      </Accordion>
-
-      <Accordion title={t('dashboard.additionalIndicators')}>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] p-4">
-            <div className="text-xs text-[var(--text-muted)]">{t('dashboard.activeFireVillages')}</div>
-            <div className="text-2xl font-extrabold tabular-nums text-white mt-1">
-              {summary ? formatNumber(summary.high_risk_count) : '—'}
-            </div>
-            <div className="text-[11px] text-[var(--text-muted)] mt-1">{t('dashboard.estimatedNotVerified')}</div>
-          </div>
-          <RadialGauge
-            value={burnFreePct}
-            label={t('dashboard.burnFreeShare')}
-            sublabel={t('dashboard.estimatedNotVerified')}
-          />
         </div>
       </Accordion>
     </SunehriShell>

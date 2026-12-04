@@ -21,6 +21,7 @@ export default function MatchOperations() {
   const enumLabel = useEnumLabel()
   const qc = useQueryClient()
   const [statusFilter, setStatusFilter] = useState('')
+  const [showSample, setShowSample] = useState(false)
   const [selectedId, setSelectedId] = useState(null)
   const [cancelTarget, setCancelTarget] = useState(null)
   const [actionErr, setActionErr] = useState(null)
@@ -61,8 +62,11 @@ export default function MatchOperations() {
   })
 
   const sum = summaryQ.data
-  const matches = matchesQ.data || []
-  const activeMatch = matches.find((m) => m.match_id === selectedId) || matches[0] || null
+  const rawMatches = matchesQ.data || []
+  const matches = showSample
+    ? rawMatches
+    : rawMatches.filter((m) => !String(m.buyer?.name || '').toLowerCase().startsWith('sample'))
+  const activeMatch = selectedId ? matches.find((m) => m.match_id === selectedId) || null : null
 
   const buyers = buyersQ.data || []
   const buyerById = Object.fromEntries(buyers.map((b) => [b.id, b]))
@@ -127,7 +131,16 @@ export default function MatchOperations() {
           </span>
         </div>
 
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex items-center gap-3 text-xs">
+          <label className="inline-flex items-center gap-1.5 text-[var(--text-muted)] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showSample}
+              onChange={(e) => setShowSample(e.target.checked)}
+              className="accent-[#22C55E]"
+            />
+            <span>{t('common.showSampleData')}</span>
+          </label>
           <label htmlFor="match-status-filter" className="text-[var(--text-muted)]">{t('exchange.statusLabel')}</label>
           <select
             id="match-status-filter"
@@ -243,33 +256,36 @@ export default function MatchOperations() {
 
           <Card title={t('exchange.buyerCapTitle')}>
             <div className="space-y-3">
-              {(capQ.data || []).map((b) => {
-                const cap = Number(b.capacity_t_per_day || 0)
-                const matched = Number(b.matched_tonnes || 0)
-                const pct = cap > 0 ? Math.min(100, Number(b.utilisation_pct) || 0) : null
-                return (
-                  <div key={b.buyer_id} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs gap-2">
-                      <span className="font-semibold text-white truncate">
-                        {b.name} {b.type ? <span className="text-[var(--text-muted)] font-normal">({enumLabel('buyerType', b.type)})</span> : null}
-                      </span>
-                      <span className="tabular-nums text-[var(--text-secondary)] shrink-0">
-                        {cap > 0
-                          ? `${formatNumber(matched, 0)} / ${formatNumber(cap, 0)} ${t('common.perDay')} (${pct}%)`
-                          : t('common.capacityNotSet')}
-                      </span>
-                    </div>
-                    {pct !== null && (
-                      <div className="h-2 rounded-full bg-[#08110D] border border-[var(--border-subtle)] overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${pct >= 80 ? 'bg-[var(--accent-amber)]' : 'bg-[var(--accent-green)]'}`}
-                          style={{ width: `${pct}%` }}
-                        />
+              {(capQ.data || [])
+                .filter((b) => showSample || !String(b.name || '').toLowerCase().startsWith('sample'))
+                .map((b) => {
+                  const cap = Number(b.capacity_t_per_day || 0)
+                  const matched = Number(b.matched_tonnes || 0)
+                  const pct = cap > 0 ? Math.round((matched / cap) * 1000) / 10 : null
+                  const over = pct !== null && pct > 100
+                  return (
+                    <div key={b.buyer_id} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs gap-2">
+                        <span className="font-semibold text-white truncate">
+                          {b.name} {b.type ? <span className="text-[var(--text-muted)] font-normal">({enumLabel('buyerType', b.type)})</span> : null}
+                        </span>
+                        <span className={`tabular-nums shrink-0 ${over ? 'text-[var(--accent-red)] font-bold' : 'text-[var(--text-secondary)]'}`}>
+                          {cap > 0
+                            ? `${formatNumber(matched, 0)} / ${formatNumber(cap, 0)} ${t('common.perDay')} (${pct}%${over ? ` · ${t('common.overCapacity')}` : ''})`
+                            : t('common.capacityNotSet')}
+                        </span>
                       </div>
-                    )}
-                  </div>
-                )
-              })}
+                      {pct !== null && (
+                        <div className="h-2 rounded-full bg-[#08110D] border border-[var(--border-subtle)] overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${over ? 'bg-[var(--accent-red)]' : pct >= 80 ? 'bg-[var(--accent-amber)]' : 'bg-[var(--accent-green)]'}`}
+                            style={{ width: `${Math.min(100, pct)}%` }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
             </div>
           </Card>
         </div>

@@ -93,7 +93,13 @@
     "pricePending": "ਰੇਟ ਤੈਅ ਹੋਣਾ ਬਾਕੀ",
     "capacityNotSet": "ਸਮਰੱਥਾ ਸੈੱਟ ਨਹੀਂ",
     "demoLogNotSent": "ਡੈਮੋ ਲੌਗ – ਭੇਜਿਆ ਨਹੀਂ ਗਿਆ",
-    "sampleBadge": "ਨਮੂਨਾ"
+    "sampleBadge": "ਨਮੂਨਾ",
+    "showSampleData": "ਨਮੂਨਾ ਡੇਟਾ ਦਿਖਾਓ",
+    "overCapacity": "ਸਮਰੱਥਾ ਤੋਂ ਵੱਧ",
+    "outsideSeason": "ਖ਼ਰੀਫ਼ 2025 ਤੋਂ ਬਾਹਰ",
+    "checkData": "ਡੇਟਾ ਜਾਂਚੋ",
+    "proposedConfirmed": "ਪ੍ਰਸਤਾਵਿਤ: {{proposed}} ਟਨ / ਪੱਕਾ: {{confirmed}} ਟਨ",
+    "allDistrictsSimple": "ਸਾਰੇ ਜ਼ਿਲ੍ਹੇ"
   },
   "nav": {
     "dashboard": "ਡੈਸ਼ਬੋਰਡ",
@@ -412,7 +418,7 @@
     "colReviewStatus": "ਜਾਂਚ ਸਥਿਤੀ",
     "evidencePtsHa": "{{pts}} ਬਿੰਦੂ · {{ha}} ਹੈਕਟੇਅਰ",
     "reviewPanelTitle": "ਸਬੂਤ ਅਤੇ ਅਧਿਕਾਰੀ ਜਾਂਚ",
-    "selectEventEmpty": "ਸੂਚੀ ਵਿੱਚੋਂ ਕੋਈ ਘਟਨਾ ਚੁਣੋ",
+    "selectEventEmpty": "ਸਬੂਤ ਦੇਖਣ ਅਤੇ ਜਾਂਚ ਕਰਨ ਲਈ ਸੂਚੀ ਵਿੱਚੋਂ ਕੋਈ ਘਟਨਾ ਚੁਣੋ।",
     "forEvent": "ਘਟਨਾ:",
     "sourceLabel": "ਸਰੋਤ:",
     "defaultSource": "NASA FIRMS + Sentinel-2 L2A",

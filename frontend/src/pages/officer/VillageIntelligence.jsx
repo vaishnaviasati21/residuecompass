@@ -40,6 +40,7 @@ export default function VillageIntelligence() {
   const [page, setPage] = useState(0)
   const [selectedId, setSelectedId] = useState(initialVillage)
   const [seriesTab, setSeriesTab] = useState('ndvi')
+  const [showSample, setShowSample] = useState(false)
 
   // What-if simulator state
   const [overrideSliders, setOverrideSliders] = useState(null)
@@ -60,7 +61,10 @@ export default function VillageIntelligence() {
       }),
   })
 
-  const rows = listQ.data || []
+  const allRows = listQ.data || []
+  const rows = showSample
+    ? allRows
+    : allRows.filter((r) => !String(r.village_name || '').toLowerCase().startsWith('sample'))
   const activeId = selectedId || rows[0]?.village_id || null
   const activeRow = rows.find((r) => r.village_id === activeId) || rows[0] || null
 
@@ -152,15 +156,31 @@ export default function VillageIntelligence() {
         <ErrorBanner error={simMutation.error || listQ.error} onRetry={listQ.refetch} />
       )}
 
-      {/* Short prototype caveat */}
-      <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200 flex items-center gap-2">
-        <AlertTriangle className="h-4 w-4 shrink-0 text-[#F5B301]" aria-hidden="true" />
-        <span>{t('villages.shortCaveat')}</span>
-      </div>
+      {/* Tarn Taran cross-district caveat (only shown for Tarn Taran villages) */}
+      {(fc?.district === 'Tarn Taran' || activeRow?.district === 'Tarn Taran') && (
+        <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200 flex items-center gap-2">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-[#F5B301]" aria-hidden="true" />
+          <span>{t('villages.shortCaveat')}</span>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
         {/* Left 4 cols: Searchable Village List */}
-        <Card className="lg:col-span-4" title={t('nav.villages')}>
+        <Card
+          className="lg:col-span-4"
+          title={t('nav.villages')}
+          right={
+            <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showSample}
+                onChange={(e) => setShowSample(e.target.checked)}
+                className="accent-[#22C55E]"
+              />
+              <span>{t('common.showSampleData')}</span>
+            </label>
+          }
+        >
           {listQ.isLoading ? (
             <Skeleton className="h-80" />
           ) : rows.length === 0 ? (
