@@ -125,3 +125,23 @@
 - **Backend Tests (`pytest tests/ -v`)**: **74 passed, 0 failed** (including full RBAC/IDOR matrix, invite-code single-use, refresh rotation, logout revocation, rate limiting, security headers, and 413 body limit).
 - **Dependency Audit (`pip-audit -r backend/requirements.txt`)**: **No known vulnerabilities found**.
 - **Lint (`ruff check backend/app`)**: **0 errors**.
+
+---
+
+## Phase 5: Reliability and Observability
+
+### Actions Completed
+1. **Structured JSON Logging (`backend/app/core/logging_config.py`)**:
+   - Added `JsonFormatter` injecting `timestamp`, `level`, `logger`, `request_id` (`X-Request-ID`), and `message` (controlled by `LOG_FORMAT=json|text`).
+2. **Readiness, Metrics & Error Tracking (`backend/app/main.py`)**:
+   - Kept `/api/v1/health` liveness probe and added `/api/v1/ready` deep readiness probe checking DB, minimum village count (`>= 1078` in production), Redis `PING`, and ML model artifacts loaded.
+   - Added env-flagged `/metrics` (`ENABLE_METRICS=true`) and optional Sentry initialization (`SENTRY_DSN`).
+3. **DB Pool, Timeouts & Graceful Shutdown (`backend/app/core/db.py`, `main.py`)**:
+   - Configured `pool_size`, `max_overflow`, `pool_timeout`, `pool_recycle=1800`, `connect_timeout=5`, and `statement_timeout`, plus `engine.dispose()` on shutdown.
+   - Configured Celery `task_acks_late=True` and `result_expires=7d` in `task_runner.py`.
+4. **Backup & Restore (`backend/scripts/backup_db.sh`, `restore_db.sh`)**:
+   - Added `pg_dump` compressed backup and `psql` restore scripts.
+
+### Verification
+- **Backend Tests (`pytest tests/ -v`)**: **77 passed, 0 failed**.
+- **Backup & Restore Test**: `pg_dump -Fc` from `residue_test` restored into fresh `residue_restore_check` database (`SELECT COUNT(*) FROM villages` -> `3`).

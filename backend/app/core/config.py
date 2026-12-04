@@ -53,6 +53,15 @@ class Settings(BaseSettings):
     # Defaults to 02:00 UTC daily during the Oct-Nov Punjab harvest window.
     HARVEST_REFRESH_CRON: str = "0 2 * 10,11 *"
 
+    # ── Observability & DB Pool ──────────────────────────────────────────────
+    LOG_FORMAT: str = "json"
+    ENABLE_METRICS: bool = False
+    SENTRY_DSN: str = ""
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 20
+    DB_POOL_TIMEOUT: int = 30
+    DB_STATEMENT_TIMEOUT_MS: int = 30000
+
     model_config = SettingsConfigDict(env_file="../.env", env_file_encoding="utf-8")
 
 
