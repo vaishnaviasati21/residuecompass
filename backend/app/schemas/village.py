@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Literal
+from typing import Any, Literal, Optional
 from pydantic import BaseModel
 from app.schemas.common import ConfidenceTag, Point
 
@@ -11,6 +11,26 @@ class VillageSummary(BaseModel):
     centroid: Point
     paddy_area_ha: float
     harvest_status: Literal["GROWING", "READY_SOON", "HARVESTED"]
-    expected_harvest_date: date
-    expected_straw_tonnes: float
-    confidence: ConfidenceTag
+    expected_harvest_date: Optional[date] = None
+    expected_straw_tonnes: Optional[float] = None
+    confidence: Optional[ConfidenceTag] = None
+
+
+class NdviPoint(BaseModel):
+    obs_date: date
+    ndvi_mean: Optional[float] = None
+    ndvi_median: Optional[float] = None
+    quality_flag: Optional[str] = None
+
+
+class WeatherPoint(BaseModel):
+    obs_date: date
+    rain_mm: Optional[float] = None
+    temp_max_c: Optional[float] = None
+    temp_min_c: Optional[float] = None
+    source: Optional[str] = None
+
+
+class VillageGeoJsonResponse(BaseModel):
+    type: Literal["FeatureCollection"] = "FeatureCollection"
+    features: list[dict[str, Any]]

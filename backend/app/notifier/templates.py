@@ -8,7 +8,6 @@ Supported templates:
   - burn_alert        : fire detected in village
   - daily_digest      : daily harvest window summary for officer
 """
-from string import Formatter
 
 _TEMPLATES: dict[str, dict[str, str]] = {
     "match_confirmed": {

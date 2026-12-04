@@ -11,14 +11,14 @@ or wrong-status – a follow-up read distinguishes these cases for the error mes
 """
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import CurrentUser
 from app.core.errors import api_error, forbidden, not_found
-from app.schemas.match import Match
+from app.schemas.match import Match, MatchStageUpdateRequest, MatchSummary
 from app.services import queries
 from app.services.audit import log_action
 
@@ -105,6 +105,8 @@ def list_matches(
     _user: CurrentUser,
     status: Optional[str] = None,
     village_id: Optional[str] = None,
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
 ):
     """List matches, scoped by the caller's role."""
     role = _user.get("role")
@@ -122,7 +124,87 @@ def list_matches(
         status.upper() if status else None,
         village_id,
         buyer_id=buyer_id,
+        limit=limit,
+        offset=offset,
     )
+
+
+@router.get("/summary", response_model=MatchSummary)
+def matches_summary(_user: CurrentUser):
+    role = _user.get("role")
+    vid = _user.get("village_id") if role == "farmer" else None
+    bid = _user.get("buyer_id") if role == "buyer" else None
+    return queries.get_match_summary(village_id=vid, buyer_id=bid)
+
+
+_STAGE_TRANSITIONS: dict[str, tuple[str, ...]] = {
+    "baled": ("assigned",),
+    "in_transit": ("baled",),
+    "delivered": ("in_transit",),
+}
+
+
+@router.post("/{match_id}/stage", response_model=Match)
+def update_match_stage(
+    match_id: str,
+    body: MatchStageUpdateRequest,
+    _user: CurrentUser,
+    db: Session = Depends(get_db),
+):
+    """Advance fulfilment stage (assigned -> baled -> in_transit -> delivered). Officer or assigned buyer."""
+    if _user.get("role") == "farmer":
+        raise forbidden("Only officers or the assigned buyer can update fulfilment stage.")
+
+    allowed_from = _STAGE_TRANSITIONS.get(body.fulfilment_stage)
+    if allowed_from is None:
+        raise api_error(409, "INVALID_STAGE_TRANSITION", f"Cannot transition to '{body.fulfilment_stage}'.", "fulfilment_stage")
+
+    ownership_sql, ownership_params = _ownership_clause(_user)
+    from_placeholders = ", ".join(f"'{s}'" for s in allowed_from)
+    new_status_expr = "'COMPLETED'" if body.fulfilment_stage == "delivered" else "status"
+
+    with db.connection() as conn:
+        updated = conn.execute(
+            text(f"""
+                UPDATE matches
+                   SET fulfilment_stage = :new_stage,
+                       status = {new_status_expr},
+                       updated_at = NOW()
+                 WHERE match_id = :mid
+                   AND status IN ('CONFIRMED', 'COMPLETED')
+                   AND fulfilment_stage IN ({from_placeholders})
+                   AND ({ownership_sql})
+                RETURNING match_id, village_id, buyer_id, status, fulfilment_stage
+            """),
+            {"new_stage": body.fulfilment_stage, "mid": match_id, **ownership_params},
+        ).mappings().first()
+
+        if updated is None:
+            row = conn.execute(
+                text("SELECT village_id, buyer_id, status, fulfilment_stage FROM matches WHERE match_id = :id"),
+                {"id": match_id},
+            ).mappings().first()
+            if row is None:
+                raise not_found("match", "match_id")
+            if _user.get("role") == "buyer" and row["buyer_id"] != _user.get("buyer_id"):
+                raise forbidden("Buyers can only update their own matches.")
+            raise api_error(
+                409,
+                "INVALID_STAGE_TRANSITION",
+                f"Cannot move stage from '{row['fulfilment_stage']}' (status '{row['status']}') to '{body.fulfilment_stage}'.",
+                "fulfilment_stage",
+            )
+
+        conn.commit()
+    log_action(
+        user_id=int(_user["sub"]),
+        action=f"match.stage.{body.fulfilment_stage}",
+        entity="match",
+        entity_id=match_id,
+        details={"status": updated["status"], "fulfilment_stage": updated["fulfilment_stage"]},
+    )
+
+    return queries.list_matches(match_id=match_id)[0]
 
 
 @router.post("/{match_id}/confirm", response_model=Match)

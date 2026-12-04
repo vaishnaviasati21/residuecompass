@@ -1,11 +1,11 @@
-# ── Production / Staging Compose ──────────────────────────────────────────────
+# ── Production / Staging Compose (Sunehri) ───────────────────────────────────
 # Required environment variables (.env):
 #   POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB,
-#   DATABASE_URL, SECRET_KEY, CORS_ORIGINS
+#   DATABASE_URL, SECRET_KEY, CORS_ORIGINS, DOMAIN
 #
 # - Database and Redis stay strictly on the internal Docker network (no host ports).
-# - API, worker, and beat run from the built image (no source bind-mounts).
-# - Caddy terminates TLS on :443 and proxies to api:8000.
+# - API, worker, and beat run as non-root from the built image (repo root context).
+# - Caddy terminates TLS on :443 (automatic HTTPS via DOMAIN) and proxies to api:8000.
 # - Schema changes are applied exclusively via Alembic (`python scripts/init_db.py`).
 
 services:
@@ -14,9 +14,9 @@ services:
     image: postgis/postgis:16-3.4
     restart: unless-stopped
     environment:
-      POSTGRES_USER:     ${POSTGRES_USER}
+      POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB:       ${POSTGRES_DB}
+      POSTGRES_DB: ${POSTGRES_DB}
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks:
@@ -27,10 +27,13 @@ services:
       timeout: 5s
       retries: 5
 
-  # ── Redis (internal only) ──────────────────────────────────────────────────
+  # ── Redis (internal only, AOF persistence) ─────────────────────────────────
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
     networks:
       - internal
     healthcheck:
@@ -42,16 +45,16 @@ services:
   # ── FastAPI backend (internal only; exposed via Caddy TLS) ─────────────────
   api:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile
     restart: unless-stopped
     env_file: .env
     environment:
       DATABASE_URL: ${DATABASE_URL}
-      REDIS_URL:    redis://redis:6379/0
-      SECRET_KEY:   ${SECRET_KEY}
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY}
       CORS_ORIGINS: ${CORS_ORIGINS}
-      DEMO_MODE:    "false"
+      DEMO_MODE: "false"
     expose:
       - "8000"
     depends_on:
@@ -77,6 +80,8 @@ services:
   proxy:
     image: caddy:2-alpine
     restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
     ports:
       - "80:80"
       - "443:443"
@@ -93,16 +98,16 @@ services:
   # ── Celery worker ──────────────────────────────────────────────────────────
   worker:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile
     restart: unless-stopped
     env_file: .env
     environment:
       DATABASE_URL: ${DATABASE_URL}
-      REDIS_URL:    redis://redis:6379/0
-      SECRET_KEY:   ${SECRET_KEY}
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY}
       CORS_ORIGINS: ${CORS_ORIGINS}
-      DEMO_MODE:    "false"
+      DEMO_MODE: "false"
     depends_on:
       db:
         condition: service_healthy
@@ -111,25 +116,38 @@ services:
     networks:
       - internal
     command: celery -A app.workers.task_runner._celery_app worker --loglevel=info
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.workers.task_runner._celery_app inspect ping -d celery@$$HOSTNAME --timeout=5 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
 
   # ── Celery beat (scheduler) ────────────────────────────────────────────────
   beat:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile
     restart: unless-stopped
     env_file: .env
     environment:
       DATABASE_URL: ${DATABASE_URL}
-      REDIS_URL:    redis://redis:6379/0
-      SECRET_KEY:   ${SECRET_KEY}
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY}
       CORS_ORIGINS: ${CORS_ORIGINS}
-      DEMO_MODE:    "false"
+      DEMO_MODE: "false"
     depends_on:
-      - worker
+      worker:
+        condition: service_healthy
     networks:
       - internal
-    command: celery -A app.workers.task_runner._celery_app beat --loglevel=info
+    command: celery -A app.workers.task_runner._celery_app beat --loglevel=info --pidfile=/tmp/celerybeat.pid --schedule=/tmp/celerybeat-schedule
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/celerybeat.pid && kill -0 $$(cat /tmp/celerybeat.pid)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
 networks:
   internal:
@@ -137,5 +155,6 @@ networks:
 
 volumes:
   pgdata:
+  redis_data:
   caddy_data:
   caddy_config:

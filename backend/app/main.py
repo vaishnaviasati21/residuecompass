@@ -8,34 +8,47 @@ Mounts all v1 routers and sets up:
   - Health endpoint that returns 503 when the database is unavailable
 """
 import logging
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import text
 
 from app.adapters.providers import BoundaryValidationError, ProviderUnavailableError
 from app.core.config import settings, validate_security_config
 from app.core.db import engine
+from app.core.logging_config import configure_logging
+from app.core.middleware import MaxBodySizeMiddleware, RequestIDMiddleware, SecurityHeadersMiddleware
 
 # Routers
 from app.api.v1 import (
     auth,
     burns,
     buyers,
+    dashboard,
     decisions,
     demo,
     forecasts,
     jobs,
     matches,
+    meta,
     notifications,
     villages,
 )
 
-logging.basicConfig(level=logging.INFO)
+configure_logging()
 logger = logging.getLogger("main")
+
+if settings.SENTRY_DSN:
+    try:
+        import sentry_sdk  # type: ignore
+        sentry_sdk.init(dsn=settings.SENTRY_DSN, traces_sample_rate=0.1)
+    except ImportError:
+        logger.warning("SENTRY_DSN set but sentry_sdk is not installed.")
 
 
 @asynccontextmanager
@@ -47,6 +60,7 @@ async def lifespan(app: FastAPI):
     logger.info(" Docs: http://127.0.0.1:8000/docs")
     logger.info("=" * 60)
     yield
+    engine.dispose()
 
 
 app = FastAPI(
@@ -76,9 +90,16 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
 )
+app.add_middleware(MaxBodySizeMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(RequestIDMiddleware)
+if not settings.DEMO_MODE and settings.ALLOWED_HOSTS.strip() not in ("", "*"):
+    hosts = [h.strip() for h in settings.ALLOWED_HOSTS.split(",") if h.strip()]
+    if hosts:
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
 
 # ── Routers ───────────────────────────────────────────────────────────────
 PREFIX = "/api/v1"
@@ -93,6 +114,8 @@ app.include_router(buyers.router,        prefix=PREFIX)
 app.include_router(notifications.router, prefix=PREFIX)
 app.include_router(jobs.router,          prefix=PREFIX)
 app.include_router(demo.router,          prefix=PREFIX)
+app.include_router(dashboard.router,     prefix=PREFIX)
+app.include_router(meta.router,          prefix=PREFIX)
 
 
 # ── Health ────────────────────────────────────────────────────────────────
@@ -118,6 +141,83 @@ def health():
     if db_status != "ok":
         return JSONResponse(status_code=503, content=body)
     return body
+
+
+@app.get("/api/v1/ready", tags=["meta"])
+def readiness():
+    """
+    Deep readiness probe: checks database, Redis, ML model availability
+    (when DEMO_MODE=false), and minimum ingested village count.
+    """
+    checks: dict[str, str] = {}
+    ready = True
+
+    # 1. Database + minimum village data
+    min_villages = 1 if settings.DEMO_MODE else 1078
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+            v_count = conn.execute(text("SELECT COUNT(*) FROM villages")).scalar_one()
+        checks["database"] = "ok"
+        if int(v_count) < min_villages:
+            checks["data"] = f"insufficient ({v_count} < {min_villages})"
+            ready = False
+        else:
+            checks["data"] = f"ok ({v_count} villages)"
+    except Exception as exc:
+        checks["database"] = f"down ({type(exc).__name__})"
+        checks["data"] = "unknown"
+        ready = False
+
+    # 2. Redis
+    try:
+        import redis  # type: ignore
+        r = redis.Redis.from_url(settings.REDIS_URL, socket_connect_timeout=1)
+        if r.ping():
+            checks["redis"] = "ok"
+        else:
+            checks["redis"] = "down"
+            ready = False
+    except Exception as exc:
+        checks["redis"] = f"down ({type(exc).__name__})"
+        ready = False
+
+    # 3. ML models (only required when DEMO_MODE=false)
+    if settings.DEMO_MODE:
+        checks["models"] = "skipped (demo_mode)"
+    else:
+        try:
+            import ml.predict as mlp
+            mlp._load_caches()
+            if mlp._HARVEST_ARTIFACT and mlp._STRAW_ARTIFACT and mlp._BURN_ARTIFACT:
+                checks["models"] = "ok"
+            else:
+                checks["models"] = "missing_artifacts"
+                ready = False
+        except Exception as exc:
+            checks["models"] = f"error ({type(exc).__name__})"
+            ready = False
+
+    payload = {"status": "ready" if ready else "not_ready", "checks": checks, "demo_mode": settings.DEMO_MODE}
+    if not ready:
+        return JSONResponse(status_code=503, content=payload)
+    return payload
+
+
+_START_TIME = time.time()
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics():
+    if not settings.ENABLE_METRICS:
+        return JSONResponse(status_code=404, content={"detail": "Metrics disabled"})
+    uptime = round(time.time() - _START_TIME, 2)
+    body = (
+        "# HELP sunehri_uptime_seconds Process uptime in seconds\n"
+        "# TYPE sunehri_uptime_seconds gauge\n"
+        f"sunehri_uptime_seconds {uptime}\n"
+    )
+    return PlainTextResponse(body, media_type="text/plain; version=0.0.4")
 
 
 @app.exception_handler(ProviderUnavailableError)

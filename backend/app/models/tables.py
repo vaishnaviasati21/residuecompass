@@ -191,6 +191,10 @@ class BurnEvent(Base):
     evidence: Mapped[Any] = mapped_column(JSONB)
     source: Mapped[str | None] = mapped_column(Text)
     data_source: Mapped[str] = mapped_column(Text, nullable=False, default="satellite")
+    review_status: Mapped[str] = mapped_column(Text, nullable=False, default="pending")
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    review_notes: Mapped[str | None] = mapped_column(Text)
 
 
 class Buyer(Base):
@@ -251,8 +255,12 @@ class Match(Base):
     price_per_tonne_inr: Mapped[float] = mapped_column(Numeric, nullable=False)
     net_to_farmers_inr: Mapped[float | None] = mapped_column(Numeric)
     status: Mapped[str] = mapped_column(Text, nullable=False, default="PROPOSED")
+    fulfilment_stage: Mapped[str] = mapped_column(Text, nullable=False, default="assigned")
     data_source: Mapped[str] = mapped_column(Text, nullable=False, default="simulated")
     created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 

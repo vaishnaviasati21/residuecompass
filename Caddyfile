@@ -1,12 +1,10 @@
-{
-  auto_https off
-}
-
-:80 {
-  reverse_proxy api:8000
-}
-
-:443 {
-  tls internal
+{$DOMAIN:localhost} {
+  encode gzip zstd
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "DENY"
+    Referrer-Policy "strict-origin-when-cross-origin"
+  }
   reverse_proxy api:8000
 }

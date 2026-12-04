@@ -25,7 +25,13 @@ class Settings(BaseSettings):
     # Must be set via environment / .env (min 32 chars in production).
     SECRET_KEY: str = ""
     JWT_ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 8   # 8 hours
+    JWT_ISSUER: str = "sunehri-api"
+    JWT_AUDIENCE: str = "sunehri-clients"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60       # 1 hour
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    OTP_PROVIDER: str = "log"                   # log | twilio
+    ALLOWED_HOSTS: str = "*"
+    MAX_REQUEST_BODY_BYTES: int = 2 * 1024 * 1024  # 2 MiB
 
     # ── Feature flags ────────────────────────────────────────────────────────
     # When True the API allows demo endpoints; production must set DEMO_MODE=false.
@@ -46,6 +52,15 @@ class Settings(BaseSettings):
     # Standard 5-field cron for Celery beat harvest refresh task.
     # Defaults to 02:00 UTC daily during the Oct-Nov Punjab harvest window.
     HARVEST_REFRESH_CRON: str = "0 2 * 10,11 *"
+
+    # ── Observability & DB Pool ──────────────────────────────────────────────
+    LOG_FORMAT: str = "json"
+    ENABLE_METRICS: bool = False
+    SENTRY_DSN: str = ""
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 20
+    DB_POOL_TIMEOUT: int = 30
+    DB_STATEMENT_TIMEOUT_MS: int = 30000
 
     model_config = SettingsConfigDict(env_file="../.env", env_file_encoding="utf-8")
 
