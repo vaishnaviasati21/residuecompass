@@ -11,9 +11,11 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
-from app.core.deps import FarmerUser, OfficerUser
+from app.core.deps import CurrentUser, FarmerUser, OfficerUser
 from app.core.errors import not_found
 from app.schemas.buyer import Buyer
+from app.schemas.match import BuyerCapacityItem
+from app.services import queries
 
 router = APIRouter(prefix="/buyers", tags=["buyers"])
 
@@ -51,6 +53,12 @@ def list_buyers(
             "type": buyer_type.upper() if buyer_type else None,
         }).mappings().all()
     return [_row_to_buyer(r) for r in rows]
+
+
+@router.get("/capacity", response_model=list[BuyerCapacityItem])
+def buyer_capacity(_user: CurrentUser):
+    bid = _user.get("buyer_id") if _user.get("role") == "buyer" else None
+    return queries.get_buyer_capacity(buyer_id=bid)
 
 
 @router.get("/{buyer_id}", response_model=Buyer)

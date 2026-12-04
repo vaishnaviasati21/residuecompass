@@ -83,3 +83,24 @@
 - **Backend Tests (`pytest tests/ -v`)**: **46 passed, 0 failed**.
 - **End-to-End `daily_pipeline` (run twice in a row with `DEMO_MODE=false`)**:
   - Run 1 & Run 2: `forecasts=1081 refreshed (0 errors)`, `decisions=1081 computed (0 errors)`, `matching=27 matches / 770.0 t (0 errors)`, `burn_check=1081 upserted (0 errors)`. Zero duplicate rows on second run.
+
+---
+
+## Phase 3: API Completeness (Backend Only)
+
+### Actions Completed
+1. **Alembic Migration (`0006_burn_review_and_match_stage.py`) & ORM Updates**:
+   - Added `burn_events.review_status`, `reviewed_by`, `reviewed_at`, `review_notes`.
+   - Added `matches.fulfilment_stage` (`assigned | baled | in_transit | delivered`) and `updated_at`.
+2. **Pagination, Filtering, Sorting & Map GeoJSON (`backend/app/api/v1/villages.py`, `matches.py`, `burns.py`)**:
+   - Added bounded `limit`/`offset` (default 100, max 500), `district`, `status`, `confidence`, `bbox`, `search`, `sort_by`, `sort_dir`.
+   - Added `GET /villages/geojson` (PostGIS `ST_SimplifyPreserveTopology`, ETag + `Cache-Control` + `304 Not Modified`, role-scoped).
+   - Added `GET /villages/{id}/ndvi-series` and `GET /villages/{id}/weather-series` (role-scoped).
+3. **Dashboard, Burn Review, Match Stages, Buyer Capacity & Provenance**:
+   - Added `GET /dashboard/summary` and `GET /dashboard/harvest-timeline` (role-scoped).
+   - Added `GET /burn-events/summary` and officer-only `POST /burn-events/{id}/review` (audit-logged).
+   - Added `GET /matches/summary`, `GET /buyers/capacity`, and `POST /matches/{id}/stage` (`assigned -> baled -> in_transit -> delivered`, auto-completing `status='COMPLETED'` on `delivered`, audit-logged).
+   - Added `GET /meta/provenance` disclosing satellite/weather/model/economics sources, periods, simulated logistics, and known limitations.
+
+### Verification
+- **Backend Tests (`pytest tests/ -v`)**: **53 passed, 0 failed**.

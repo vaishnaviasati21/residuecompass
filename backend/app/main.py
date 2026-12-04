@@ -25,11 +25,13 @@ from app.api.v1 import (
     auth,
     burns,
     buyers,
+    dashboard,
     decisions,
     demo,
     forecasts,
     jobs,
     matches,
+    meta,
     notifications,
     villages,
 )
@@ -93,6 +95,8 @@ app.include_router(buyers.router,        prefix=PREFIX)
 app.include_router(notifications.router, prefix=PREFIX)
 app.include_router(jobs.router,          prefix=PREFIX)
 app.include_router(demo.router,          prefix=PREFIX)
+app.include_router(dashboard.router,     prefix=PREFIX)
+app.include_router(meta.router,          prefix=PREFIX)
 
 
 # ── Health ────────────────────────────────────────────────────────────────
