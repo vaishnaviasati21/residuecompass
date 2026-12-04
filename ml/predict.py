@@ -104,20 +104,30 @@ def _load_caches():
             for r in csv.DictReader(f):
                 _BURN_FEATURES[r["village_id"]] = r
 
-    # 4. Load trained model artifacts
+    # 4. Load trained model artifacts (force CPU device for container portability)
+    def _force_cpu(artifact):
+        if isinstance(artifact, dict) and "model" in artifact:
+            m = artifact["model"]
+            if hasattr(m, "set_params"):
+                try:
+                    m.set_params(device="cpu")
+                except Exception:
+                    pass
+        return artifact
+
     try:
         import joblib
         h_art_path = os.path.join(MODELS_DIR, "harvest_model.joblib")
         if os.path.exists(h_art_path):
-            _HARVEST_ARTIFACT = joblib.load(h_art_path)
+            _HARVEST_ARTIFACT = _force_cpu(joblib.load(h_art_path))
 
         s_art_path = os.path.join(MODELS_DIR, "straw_model.joblib")
         if os.path.exists(s_art_path):
-            _STRAW_ARTIFACT = joblib.load(s_art_path)
+            _STRAW_ARTIFACT = _force_cpu(joblib.load(s_art_path))
 
         b_art_path = os.path.join(MODELS_DIR, "burn_model.joblib")
         if os.path.exists(b_art_path):
-            _BURN_ARTIFACT = joblib.load(b_art_path)
+            _BURN_ARTIFACT = _force_cpu(joblib.load(b_art_path))
     except Exception as e:
         print(f"Warning: could not load model artifacts, fallback to cache: {e}")
 

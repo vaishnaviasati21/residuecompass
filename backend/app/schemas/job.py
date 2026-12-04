@@ -5,7 +5,14 @@ from pydantic import BaseModel
 
 
 class JobTriggerRequest(BaseModel):
-    job: Literal["refresh_forecasts", "run_matching", "daily_refresh"]
+    job: Literal[
+        "refresh_forecasts",
+        "compute_decisions",
+        "run_matching",
+        "run_burn_check",
+        "daily_pipeline",
+        "daily_refresh",
+    ]
     village_id: str | None = None   # scope to one village (optional)
 
 

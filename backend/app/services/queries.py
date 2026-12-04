@@ -103,6 +103,7 @@ def get_forecast(village_id: str):
         },
         "confidence": {"tag": r["confidence_tag"], "reasons": reasons or []},
         "model_version": r["model_version"],
+        "data_source": r.get("data_source", "model"),
         "generated_at": r["generated_at"],
     }
 
@@ -132,6 +133,7 @@ def get_decision(village_id: str):
         "price_range_inr": {"low": r["price_low"], "high": r["price_high"]},
         "assumptions": _j(r["assumptions"]),
         "confidence": {"tag": r["confidence_tag"], "reasons": _j(r["confidence_reasons"]) or []},
+        "data_source": r.get("data_source", "model"),
         "generated_at": r["generated_at"],
     }
 
@@ -142,7 +144,7 @@ def list_matches(status=None, village_id=None, buyer_id=None, match_id=None):
     sql = text("""
         SELECT m.match_id, m.village_id, m.status, m.tonnes, m.pickup_date,
                m.price_per_tonne_inr, m.net_to_farmers_inr, m.created_at,
-               m.baler_id, m.truck_id,
+               m.baler_id, m.truck_id, m.data_source,
                b.id AS buyer_id, b.name AS buyer_name, b.type AS buyer_type,
                round((ST_Distance(b.geom::geography, v.centroid::geography) / 1000)::numeric, 1)
                  AS distance_km
@@ -176,6 +178,7 @@ def list_matches(status=None, village_id=None, buyer_id=None, match_id=None):
             "price_per_tonne_inr": r["price_per_tonne_inr"],
             "net_to_farmers_inr": r["net_to_farmers_inr"],
             "saving_vs_burning_note": "Estimate, to be measured in the pilot",
+            "data_source": r.get("data_source", "simulated"),
             "created_at": r["created_at"],
         }
         for r in rows
@@ -187,7 +190,7 @@ def list_matches(status=None, village_id=None, buyer_id=None, match_id=None):
 def list_burn_events(village_id=None, confidence=None):
     sql = text("""
         SELECT event_id, village_id, ST_X(geom) AS lon, ST_Y(geom) AS lat,
-               detected_on, confidence_tag, evidence, source
+               detected_on, confidence_tag, evidence, source, data_source
         FROM burn_events
         WHERE (CAST(:vid  AS text) IS NULL OR village_id    = CAST(:vid  AS text))
           AND (CAST(:conf AS text) IS NULL OR confidence_tag = CAST(:conf AS text))
@@ -204,6 +207,7 @@ def list_burn_events(village_id=None, confidence=None):
             "confidence": r["confidence_tag"],
             "evidence": json.loads(r["evidence"]) if isinstance(r["evidence"], str) else (r["evidence"] or {}),
             "source": r["source"],
+            "data_source": r.get("data_source", "satellite"),
         }
         for r in rows
     ]

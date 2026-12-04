@@ -17,3 +17,4 @@ class BurnEvent(BaseModel):
     confidence: ConfidenceTag
     evidence: Evidence
     source: str
+    data_source: str = "satellite"

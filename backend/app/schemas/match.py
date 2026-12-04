@@ -26,4 +26,5 @@ class Match(BaseModel):
     price_per_tonne_inr: float
     net_to_farmers_inr: float
     saving_vs_burning_note: str
+    data_source: str = "simulated"
     created_at: datetime

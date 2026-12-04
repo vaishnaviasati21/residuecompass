@@ -30,4 +30,5 @@ class Forecast(BaseModel):
     straw: Straw
     confidence: Confidence
     model_version: str
+    data_source: str = "model"
     generated_at: datetime

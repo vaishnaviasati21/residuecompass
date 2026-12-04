@@ -1,6 +1,6 @@
-# residuecompass
+# Sunehri (formerly Residue Compass)
 
-Residue Compass helps paddy farmers decide whether to keep, sell, or use straw as animal feed, and coordinates collection logistics before wheat sowing.
+Sunehri helps paddy farmers decide whether to keep, sell, or use straw as animal feed, and coordinates collection logistics before wheat sowing.
 
 ---
 
@@ -10,7 +10,7 @@ Residue Compass helps paddy farmers decide whether to keep, sell, or use straw a
 [![Tests Passing](https://img.shields.io/badge/tests-24%20passed-success.svg)](#running-tests)
 [![Zero External Dependencies](https://img.shields.io/badge/dependencies-standard%20library-brightgreen.svg)](#installation--setup)
 
-Part 4 provides the decision-making intelligence of **Residue Compass**. It calculates comparative on-farm economics (Keep vs. Sell vs. Feed), pairs village paddy straw supply with industrial buyers and agricultural logistics equipment (balers and trucks), quantifies diverted biomass and farmer revenues, and runs multi-scenario economic stress tests.
+Part 4 provides the decision-making intelligence of **Sunehri**. It calculates comparative on-farm economics (Keep vs. Sell vs. Feed), pairs village paddy straw supply with industrial buyers and agricultural logistics equipment (balers and trucks), quantifies diverted biomass and farmer revenues, and runs multi-scenario economic stress tests.
 
 ---
 

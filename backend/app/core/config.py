@@ -44,7 +44,8 @@ class Settings(BaseSettings):
 
     # ── Scheduler ────────────────────────────────────────────────────────────
     # Standard 5-field cron for Celery beat harvest refresh task.
-    HARVEST_REFRESH_CRON: str = "0 2 * * *"
+    # Defaults to 02:00 UTC daily during the Oct-Nov Punjab harvest window.
+    HARVEST_REFRESH_CRON: str = "0 2 * 10,11 *"
 
     model_config = SettingsConfigDict(env_file="../.env", env_file_encoding="utf-8")
 

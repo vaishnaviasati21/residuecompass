@@ -1,4 +1,4 @@
-# Handoff Report - Residue Compass (Part 4)
+# Handoff Report - Sunehri (formerly Residue Compass, Part 4)
 
 ## 1. Status
 **Complete** — Part 4: Economics, Matching, and Validation has been built from scratch, thoroughly tested with 24 passing automated tests, verified with a single-command offline demo, and fully documented for seamless integration into Part 1 (Backend) and Part 5 (Frontend).

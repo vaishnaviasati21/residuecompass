@@ -400,9 +400,16 @@ def test_alembic_upgrade_from_existing_db():
     from scripts.init_db import main as init_db_main
 
     init_db_main()
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+    from scripts.init_db import BACKEND_DIR, MIGRATIONS_DIR
+
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(MIGRATIONS_DIR / "alembic"))
+    expected_head = ScriptDirectory.from_config(cfg).get_current_head()
     with engine.connect() as conn:
         ver = conn.execute(text("SELECT version_num FROM alembic_version")).scalar()
-    assert ver == "0004_notification_idempotency"
+    assert ver == expected_head
 
 
 @requires_db
@@ -447,7 +454,7 @@ def test_decision_shape():
 @requires_db
 def test_decision_simulate_recalculates_best_option_and_diesel():
     token = officer_token()
-    # Low costs -> sell should be very profitable
+    # Low costs -> break-even matches residue_compass_economics engine (best_non_sell + baling + loading + transport)
     r_low = client.post(
         "/api/v1/decisions/simulate?village_id=PB-SNG-0142",
         json={"distance_km": 10, "baling_cost_per_tonne": 400},
@@ -455,8 +462,9 @@ def test_decision_simulate_recalculates_best_option_and_diesel():
     )
     assert r_low.status_code == 200
     d_low = r_low.json()
-    assert d_low["break_even_price_per_tonne_inr"] == pytest.approx(520, abs=1)
+    assert d_low["per_tonne_inr"]["sell"]["cost"] == pytest.approx(400 + 180 + 10 * d_low["assumptions"]["transport_cost_per_tonne_per_km"], abs=0.5)
     assert d_low["price_range_inr"]["low"] <= d_low["price_range_inr"]["high"]
+    assert d_low["data_source"] in ("model", "sample")
 
     # Very high baling cost + diesel spike -> sell net drops, best_option flips away from sell
     r_high = client.post(

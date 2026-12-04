@@ -69,4 +69,5 @@ class Decision(BaseModel):
     price_range_inr: PriceRange
     assumptions: Assumptions
     confidence: DecisionConfidence
+    data_source: str = "model"
     generated_at: datetime
