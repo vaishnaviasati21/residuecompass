@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import text
 
 from app.adapters.providers import BoundaryValidationError, ProviderUnavailableError
-from app.core.config import settings, validate_security_config
+from app.core.config import get_allowed_origins, is_production, settings, validate_security_config
 from app.core.db import engine
 from app.core.logging_config import configure_logging
 from app.core.middleware import MaxBodySizeMiddleware, RequestIDMiddleware, SecurityHeadersMiddleware
@@ -63,6 +63,8 @@ async def lifespan(app: FastAPI):
     engine.dispose()
 
 
+_IS_PROD = is_production()
+
 app = FastAPI(
     title="Sunehri API",
     version="1.0.0",
@@ -71,20 +73,19 @@ app = FastAPI(
         "**Roles**: officer (full access) · farmer (own village) · buyer (own matches)\n\n"
         "**Demo mode**: set `DEMO_MODE=true` to enable `/api/v1/demo/*` endpoints."
     ),
-    docs_url="/docs",
-    redoc_url="/redoc",
+    docs_url=None if _IS_PROD else "/docs",
+    redoc_url=None if _IS_PROD else "/redoc",
+    openapi_url=None if _IS_PROD else "/openapi.json",
     lifespan=lifespan,
 )
 
 # ── CORS ──────────────────────────────────────────────────────────────────
-# Require explicit origins; "*" is not accepted.
-origins = [o.strip() for o in settings.CORS_ORIGINS.split(",") if o.strip()]
+# Strict origin list from ALLOWED_ORIGINS / CORS_ORIGINS; "*" is never accepted in production.
+origins = get_allowed_origins()
 if not origins or origins == ["*"]:
-    # This will be caught by validate_security_config() in production;
-    # for safety, also refuse wildcard here if it somehow slips through.
     logger.warning(
-        "CORS_ORIGINS is '*' or empty – requests from browsers will be rejected "
-        "unless DEMO_MODE=true is set."
+        "ALLOWED_ORIGINS / CORS_ORIGINS is '*' or empty – browser requests will be rejected "
+        "unless DEMO_MODE=true and ENVIRONMENT!=production."
     )
 app.add_middleware(
     CORSMiddleware,
@@ -252,5 +253,18 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
             "code":    "VALIDATION_ERROR",
             "message": "One or more fields failed validation.",
             "fields":  errors,
+        }}},
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(_request: Request, exc: Exception):
+    logger.exception("Unhandled server exception: %s", type(exc).__name__)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": {"error": {
+            "code":    "INTERNAL_SERVER_ERROR",
+            "message": "An unexpected internal error occurred.",
+            "field":   None,
         }}},
     )

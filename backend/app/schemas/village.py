@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Any, Literal, Optional
 from pydantic import BaseModel
-from app.schemas.common import ConfidenceTag, Point
+from app.schemas.common import ConfidenceTag, ObservationWindow, Point
 
 
 class VillageSummary(BaseModel):
@@ -14,6 +14,12 @@ class VillageSummary(BaseModel):
     expected_harvest_date: Optional[date] = None
     expected_straw_tonnes: Optional[float] = None
     confidence: Optional[ConfidenceTag] = None
+    as_of: Optional[date] = None
+    days_to_harvest: Optional[int] = None
+    days_left_to_sow: Optional[int] = None
+    ndvi_mean: Optional[float] = None
+    ndvi_obs_date: Optional[date] = None
+    observation_window: Optional[ObservationWindow] = None
 
 
 class NdviPoint(BaseModel):
@@ -34,3 +40,5 @@ class WeatherPoint(BaseModel):
 class VillageGeoJsonResponse(BaseModel):
     type: Literal["FeatureCollection"] = "FeatureCollection"
     features: list[dict[str, Any]]
+    as_of: Optional[date] = None
+    observation_window: Optional[ObservationWindow] = None

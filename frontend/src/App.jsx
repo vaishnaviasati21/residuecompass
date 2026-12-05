@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider, homeFor, useAuth } from './lib/auth.jsx'
+import { DateProvider } from './context/DateContext.jsx'
 import Login from './pages/Login.jsx'
 import RegisterInvite from './pages/RegisterInvite.jsx'
 import { Skeleton } from './components/ui/Feedback.jsx'
@@ -10,8 +11,6 @@ const CommandCenter = lazy(() => import('./pages/officer/CommandCenter.jsx'))
 const VillageIntelligence = lazy(() => import('./pages/officer/VillageIntelligence.jsx'))
 const MatchOperations = lazy(() => import('./pages/officer/MatchOperations.jsx'))
 const BurnMonitoring = lazy(() => import('./pages/officer/BurnMonitoring.jsx'))
-const OperationsPage = lazy(() => import('./pages/officer/OperationsPage.jsx'))
-const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx'))
 const FarmerHome = lazy(() => import('./pages/farmer/FarmerHome.jsx'))
 const BuyerPortal = lazy(() => import('./pages/buyer/BuyerPortal.jsx'))
 
@@ -64,7 +63,8 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <BrowserRouter>
+        <DateProvider>
+          <BrowserRouter>
           <Suspense fallback={<RouteFallback />}>
             <Routes>
               <Route path="/login" element={<LoginRoute />} />
@@ -79,24 +79,27 @@ export default function App() {
               <Route path="/officer/exchange" element={<RequireRole roles={['officer']}><MatchOperations /></RequireRole>} />
               <Route path="/officer/matches" element={<Navigate to="/officer/exchange" replace />} />
               <Route path="/officer/burn" element={<RequireRole roles={['officer']}><BurnMonitoring /></RequireRole>} />
-              <Route path="/officer/notifications" element={<Navigate to="/officer/operations" replace />} />
-              <Route path="/officer/operations" element={<RequireRole roles={['officer']}><OperationsPage /></RequireRole>} />
-              <Route path="/officer/settings" element={<RequireRole roles={['officer']}><SettingsPage /></RequireRole>} />
+              <Route path="/officer/notifications" element={<Navigate to="/officer" replace />} />
+              <Route path="/officer/operations" element={<Navigate to="/officer" replace />} />
+              <Route path="/officer/settings" element={<Navigate to="/officer" replace />} />
+              <Route path="/admin" element={<Navigate to="/officer" replace />} />
+              <Route path="/admin/*" element={<Navigate to="/officer" replace />} />
 
-              {/* Farmer Routes (My Field + Settings only) */}
+              {/* Farmer Routes (My Field only) */}
               <Route path="/farmer" element={<RequireRole roles={['farmer']}><FarmerHome /></RequireRole>} />
-              <Route path="/farmer/settings" element={<RequireRole roles={['farmer']}><SettingsPage /></RequireRole>} />
+              <Route path="/farmer/settings" element={<Navigate to="/farmer" replace />} />
               <Route path="/farmer/*" element={<Navigate to="/farmer" replace />} />
 
-              {/* Buyer Routes (Supply Portal + Settings only) */}
+              {/* Buyer Routes (Supply Portal only) */}
               <Route path="/buyer" element={<RequireRole roles={['buyer']}><BuyerPortal /></RequireRole>} />
-              <Route path="/buyer/settings" element={<RequireRole roles={['buyer']}><SettingsPage /></RequireRole>} />
+              <Route path="/buyer/settings" element={<Navigate to="/buyer" replace />} />
               <Route path="/buyer/*" element={<Navigate to="/buyer" replace />} />
 
               <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>
           </Suspense>
         </BrowserRouter>
+        </DateProvider>
       </AuthProvider>
     </QueryClientProvider>
   )

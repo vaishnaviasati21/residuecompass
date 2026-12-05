@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from datetime import date
 from typing import List, Optional
 
 from fastapi import APIRouter, Query, Request, Response
@@ -27,6 +28,7 @@ def list_villages(
     sort_dir: str = Query("asc", pattern="^(asc|desc)$"),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
+    as_of: Optional[date] = None,
 ):
     own_village = _user.get("village_id") if _user.get("role") == "farmer" else None
     try:
@@ -41,6 +43,7 @@ def list_villages(
             limit=limit,
             offset=offset,
             village_id=own_village,
+            as_of=as_of,
         )
     except ValueError as exc:
         raise bad_request("INVALID_BBOX", str(exc), "bbox")
@@ -53,14 +56,15 @@ def villages_geojson(
     _user: CurrentUser,
     district: Optional[str] = None,
     bbox: Optional[str] = None,
+    as_of: Optional[date] = None,
 ):
     own_village = _user.get("village_id") if _user.get("role") == "farmer" else None
     try:
-        payload = queries.get_villages_geojson(district=district, bbox=bbox, village_id=own_village)
+        payload = queries.get_villages_geojson(district=district, bbox=bbox, village_id=own_village, as_of=as_of)
     except ValueError as exc:
         raise bad_request("INVALID_BBOX", str(exc), "bbox")
 
-    etag = f'"{hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:16]}"'
+    etag = f'"{hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()[:16]}"'
     response.headers["ETag"] = etag
     response.headers["Cache-Control"] = "public, max-age=300"
     if request.headers.get("if-none-match") == etag:
@@ -72,10 +76,11 @@ def villages_geojson(
 def get_village(
     village_id: str,
     _user: CurrentUser,
+    as_of: Optional[date] = None,
 ):
     if _user.get("role") == "farmer" and _user.get("village_id") != village_id:
         raise forbidden("Farmers can only access their own village.")
-    v = queries.get_village(village_id)
+    v = queries.get_village(village_id, as_of=as_of)
     if v is None:
         raise not_found("village", "village_id")
     return v

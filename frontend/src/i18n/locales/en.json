@@ -131,7 +131,7 @@
     "punjab": "Punjab",
     "systemOnline": "System Online",
     "offline": "Offline",
-    "demoModeActive": "Demo Mode: Active",
+    "liveDataSynced": "1,078 Villages · Live Synced",
     "provenanceModel": "Provenance: Model / Satellite",
     "provenanceBurns": "Provenance: FIRMS + Sentinel-2",
     "provenanceOptimizer": "Provenance: Optimizer / Sample",
@@ -206,7 +206,11 @@
     "zoomOut": "Zoom out",
     "resetView": "Reset map view",
     "strawLabel": "Straw:",
-    "layers": "Layers"
+    "layers": "Layers",
+    "overlayLabel": "Map Overlay",
+    "overlayAll": "All Villages (1,078)",
+    "overlayTop5": "Top 5 Priority Villages",
+    "overlayHide": "Hide Dots (Satellite Only)"
   },
   "dashboard": {
     "pilotReplayBanner": "Pilot data: Kharif 2025 replay",
@@ -594,5 +598,113 @@
     "cannotReachServer": "Cannot reach server. Please check that the backend is running.",
     "rateLimited": "Too many attempts. Please wait a moment and try again.",
     "forbidden": "You do not have permission for this action."
+  },
+  "calendar": {
+    "pillLabel": "{{date}} · Day {{day}}/5",
+    "title": "Sentinel-2 5-Day Observation Calendar",
+    "subtitle": "Select any date to replay Kharif 2025 or view Live Today (Dec 2026).",
+    "modeReplay": "Kharif 2025 Replay",
+    "modeLive": "Live Today Dec 2026",
+    "quickJump": "Quick Jump:",
+    "passBanner": "Sentinel-2 Pass: {{pass}} (Covers {{start}}–{{end}} · Day {{day}}/5)",
+    "cadenceNote": "Optical satellite imagery & NDVI stay shared across each 5-day revisit window, while harvest countdowns, sowing windows, and weather update per day.",
+    "passDayBadge": "Pass",
+    "toggleToLive": "Switch to Live Today (2026-12-05)",
+    "toggleToReplay": "Switch to Kharif Replay (2025-10-22)",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "close": "Close",
+    "weekdays": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+  },
+  "guide": {
+    "buttonLabel": "Page Guide",
+    "close": "Close guide",
+    "dismiss": "Hide note",
+    "show": "Show page note",
+    "secSeeing": "What you are seeing",
+    "secAction": "What you can do here",
+    "secDates": "How dates & satellite data work",
+    "pages": {
+      "commandCenter": {
+        "note": "District overview for Sangrur & Tarn Taran: track harvest readiness, straw tonnage, active burn alerts, and matched supply for the selected date.",
+        "seeing": "Live village polygons across Sangrur (585) and Tarn Taran (493), total expected straw tonnes, burn-free share, and priority villages needing attention.",
+        "action": "Click any village on the map or priority table to open its full forecast, or switch the date in the top bar to replay Kharif 2025.",
+        "dates": "Satellite imagery & NDVI update on a 5-day Sentinel-2 pass cycle, while harvest countdowns, burn alerts, and matches update for the exact day selected. Simulated badges mark logistics/match estimates."
+      },
+      "villages": {
+        "note": "Detailed village view: inspect harvest countdowns, sowing windows, 5-day satellite NDVI trends, and Keep / Sell / Feed net-rupee economics.",
+        "seeing": "Every village's expected harvest window, daily weather, NDVI crop-greenness curve, and side-by-side profit comparison for Keep, Sell, or Feed.",
+        "action": "Select any village on the left, then drag the What-If cost sliders (baling, distance, diesel) to see how net farmer income changes in real time.",
+        "dates": "The NDVI chart reflects observations up to the selected 5-day Sentinel-2 window, while days-to-harvest and days-left-to-sow update for the exact selected day. Modelled estimates carry confidence tags."
+      },
+      "burn": {
+        "note": "Fire & burn verification feed: review satellite thermal hotspots and burn scars, then dispatch field teams or mark false alarms.",
+        "seeing": "Geospatial map of thermal fire detections and estimated burn scars across Sangrur & Tarn Taran, paired with confidence tags and review status.",
+        "action": "Pick any alert from the feed, inspect the FIRMS fire point count and scar area, and click Dispatch team, Mark controlled, or False alarm.",
+        "dates": "Burn alerts are filtered up to the selected date. Events inside the active 5-day Sentinel-2 window are highlighted separately from earlier-season detections. Satellite-estimated extent."
+      },
+      "exchange": {
+        "note": "Straw supply & buyer matching: confirm proposed village-to-plant pickups, advance baling/transit stages, and monitor plant capacity.",
+        "seeing": "Active straw matches between villages and biomass/CBG/brick-kiln buyers, route lines on the map, and daily plant utilisation gauges.",
+        "action": "Click Confirm on proposed matches, Advance Stage as straw moves from Assigned → Baled → In Transit → Delivered, or inspect logistics costs.",
+        "dates": "Matches and capacities reflect activity up to the selected date. Note: buyer capacities and match logistics use simulated operational data."
+      },
+      "farmer": {
+        "note": "Your village field guide: check when paddy is ready to harvest, days left before wheat sowing, and the best-paying residue option.",
+        "seeing": "Your village's harvest readiness window, wheat-sowing countdown, and clear comparison of Keep in Field vs. Sell to Buyer vs. Feed/Fodder.",
+        "action": "Review the recommended option and tap Confirm Pickup on any proposed buyer match to lock in baler collection before wheat sowing.",
+        "dates": "Satellite crop checks refresh every 5 days, while your harvest & sowing countdowns update every day for the selected date. Prices & pickups show estimated/simulated values."
+      },
+      "buyer": {
+        "note": "Off-taker supply portal: track incoming village straw pickups, confirm scheduled loads, and update delivery stages.",
+        "seeing": "Your plant's daily capacity gauge, matched village tonnage, net farmer payout, and pickup schedule on the map and table.",
+        "action": "Confirm pending village matches and mark loads as Baled, In Transit, or Delivered as trucks arrive at your plant.",
+        "dates": "Supply schedules and village readiness update for the selected date; satellite harvest windows refresh on a 5-day cycle. Capacity & match figures use simulated logistics data."
+      }
+    }
+  },
+  "formula": {
+    "harvestTitle": "Predicted Harvest Window & Days Left",
+    "harvestExpr": "Harvest Date = Peak_NDVI_Date + Δt_senescence(NDVI_slope, GDD_temp)\nDays Left = Expected_Date − Selected_Date",
+    "residueTitle": "Estimated Residue Tonnage (t)",
+    "residueExpr": "Residue_Tonnes = Crop_Area_ha × Yield_t_per_ha × Residue_to_Grain_Ratio (1.45) × Moisture_Factor",
+    "economicsTitle": "Net Economic Value (Net ₹/t)",
+    "economicsExpr": "Net_₹/t = Gross_Price_₹/t − (Baling_Cost + Transport_Distance_km × ₹/km + Handling_₹/t)",
+    "ndviTitle": "Canopy Health / NDVI Score",
+    "ndviExpr": "NDVI = (NIR_B8 − Red_B4) / (NIR_B8 + Red_B4)",
+    "burnTitle": "Burn Risk / Verification Score",
+    "burnExpr": "Risk_Score = w1·PostHarvest_Dryness + w2·Sowing_Deadline_Urgency + w3·FIRMS_Thermal_FRP"
+  },
+  "prefs": {
+    "menuLabel": "Language & Preferences",
+    "title": "Language & Preferences",
+    "subtitle": "Customize display language, weight units, and alert chimes.",
+    "languageLabel": "Display Language",
+    "unitsLabel": "Residue Weight Unit",
+    "unitTonnes": "Tonnes (t)",
+    "unitQuintals": "Quintals (q)",
+    "soundLabel": "Voice / Chime Alerts",
+    "soundOn": "On",
+    "soundOff": "Off",
+    "speechSpeedLabel": "Voice Speed",
+    "speedNormal": "Normal 1.0x",
+    "speedSlow": "Clear & Slow 0.85x",
+    "close": "Done"
+  },
+  "voice": {
+    "play": "Listen",
+    "pause": "Pause",
+    "resume": "Resume",
+    "replay": "Replay",
+    "stop": "Stop",
+    "showTranscript": "Transcript",
+    "hideTranscript": "Hide text",
+    "speaking": "Speaking...",
+    "dailyTitle": "Listen to Today's Farm Summary",
+    "optionsTitle": "Listen to Residue Options Breakdown",
+    "officerTitle": "Listen to District Summary",
+    "matchesTitle": "Listen to Match Operations Summary",
+    "buyerTitle": "Listen to Supply & Capacity Summary",
+    "unsupported": "Voice playback is not supported in this browser."
   }
 }

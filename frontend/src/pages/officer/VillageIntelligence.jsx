@@ -19,17 +19,22 @@ import {
 } from 'recharts'
 import { AlertTriangle, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react'
 import { SunehriShell } from '../../components/layout/SunehriShell.jsx'
+import { FormulaTooltip } from '../../components/FormulaTooltip.jsx'
+import { PageGuideHelp } from '../../components/PageGuideHelp.jsx'
+import { VoiceSummaryPlayer } from '../../components/VoiceSummaryPlayer.jsx'
 import { ConfidenceBadge, DataSourceBadge, StatusChip } from '../../components/ui/Badges.jsx'
 import { EmptyState, ErrorBanner, Skeleton } from '../../components/ui/Feedback.jsx'
 import { Accordion, Card, JsonPanel, SliderField } from '../../components/ui/Primitives.jsx'
 import { api } from '../../lib/api.js'
+import { useDate } from '../../context/DateContext.jsx'
 import { useEnumLabel } from '../../lib/enums.js'
 import { formatDate, formatINR, formatNumber, formatTonnes } from '../../lib/format.js'
+import { buildResidueOptionsVoiceSummary } from '../../lib/voiceSummaries.js'
 
 const PAGE_SIZE = 25
 
 export default function VillageIntelligence() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const enumLabel = useEnumLabel()
   const [searchParams] = useSearchParams()
   const initialVillage = searchParams.get('village')
@@ -40,7 +45,7 @@ export default function VillageIntelligence() {
   const [page, setPage] = useState(0)
   const [selectedId, setSelectedId] = useState(initialVillage)
   const [seriesTab, setSeriesTab] = useState('ndvi')
-  const [showSample, setShowSample] = useState(false)
+  const { selectedDate, satellitePassDate, mode } = useDate()
 
   // What-if simulator state
   const [overrideSliders, setOverrideSliders] = useState(null)
@@ -48,7 +53,7 @@ export default function VillageIntelligence() {
   const debounceRef = useRef(null)
 
   const listQ = useQuery({
-    queryKey: ['villages', district, confidence, search, page],
+    queryKey: ['villages', district, confidence, search, page, selectedDate],
     queryFn: () =>
       api.villages({
         district: district || undefined,
@@ -58,19 +63,17 @@ export default function VillageIntelligence() {
         sort_dir: 'asc',
         limit: PAGE_SIZE,
         offset: page * PAGE_SIZE,
+        as_of: selectedDate,
       }),
   })
 
-  const allRows = listQ.data || []
-  const rows = showSample
-    ? allRows
-    : allRows.filter((r) => !String(r.village_name || '').toLowerCase().startsWith('sample'))
+  const rows = listQ.data || []
   const activeId = selectedId || rows[0]?.village_id || null
   const activeRow = rows.find((r) => r.village_id === activeId) || rows[0] || null
 
   const forecastQ = useQuery({
-    queryKey: ['forecast', activeId],
-    queryFn: () => api.forecast(activeId),
+    queryKey: ['forecast', activeId, selectedDate],
+    queryFn: () => api.forecast(activeId, { as_of: selectedDate }),
     enabled: Boolean(activeId),
   })
   const decisionQ = useQuery({
@@ -155,32 +158,17 @@ export default function VillageIntelligence() {
       {(listQ.error || simMutation.error) && (
         <ErrorBanner error={simMutation.error || listQ.error} onRetry={listQ.refetch} />
       )}
+      <PageGuideHelp pageKey="villages" />
 
-      {/* Tarn Taran cross-district caveat (only shown for Tarn Taran villages) */}
-      {(fc?.district === 'Tarn Taran' || activeRow?.district === 'Tarn Taran') && (
-        <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200 flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-[#F5B301]" aria-hidden="true" />
-          <span>{t('villages.shortCaveat')}</span>
-        </div>
-      )}
+      {/* Short prototype caveat */}
+      <div className="rounded-xl border border-[#D99A00] bg-[#FEF3C7] px-3.5 py-2 text-xs text-[#78350F] font-medium flex items-center gap-2">
+        <AlertTriangle className="h-4 w-4 shrink-0 text-[#B45309]" aria-hidden="true" />
+        <span>{t('villages.shortCaveat')}</span>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
         {/* Left 4 cols: Searchable Village List */}
-        <Card
-          className="lg:col-span-4"
-          title={t('nav.villages')}
-          right={
-            <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showSample}
-                onChange={(e) => setShowSample(e.target.checked)}
-                className="accent-[#22C55E]"
-              />
-              <span>{t('common.showSampleData')}</span>
-            </label>
-          }
-        >
+        <Card className="lg:col-span-4" title={t('nav.villages')}>
           {listQ.isLoading ? (
             <Skeleton className="h-80" />
           ) : rows.length === 0 ? (
@@ -201,25 +189,31 @@ export default function VillageIntelligence() {
                     }}
                     className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors flex items-center justify-between gap-2 ${
                       isSel
-                        ? 'bg-[#163D27]/70 border-[var(--accent-green)] text-white'
+                        ? 'village-card-selected bg-[#12301F] border-[#1E4D33] border-l-4 border-l-[#D99A00] text-[#FFFFFF]'
                         : 'bg-[var(--bg-subcard)] border-[var(--border-subtle)] hover:border-[var(--border-pill)]'
                     }`}
                   >
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <div className={`text-xs flex items-center gap-1.5 ${isSel ? 'font-semibold text-[#FFFFFF]' : 'font-bold text-[#12301F]'}`}>
                         <span className="truncate">{r.village_name}</span>
                         {sampleRow && (
-                          <span className="rounded-full bg-[#251D3D] border border-[#A78BFA]/40 px-1.5 py-0.5 text-[9px] font-semibold text-[#C4B5FD]">
+                          <span
+                            className={`rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${
+                              isSel
+                                ? 'bg-[#234D34] border-[#CDE3D4]/40 text-[#F8FAF8]'
+                                : 'bg-[#251D3D] border-[#A78BFA]/40 text-[#C4B5FD]'
+                            }`}
+                          >
                             {t('common.sampleBadge')}
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] text-[var(--text-muted)]">
+                      <div className={`text-[11px] ${isSel ? 'text-[#CDE3D4]' : 'text-[var(--text-muted)]'}`}>
                         {r.district} · <span className="text-[10px]">{r.village_id}</span>
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="text-xs font-semibold tabular-nums text-[var(--accent-green-bright)]">
+                      <div className={`text-xs font-semibold tabular-nums ${isSel ? 'text-[#F5C84C]' : 'text-[var(--accent-green)]'}`}>
                         {formatTonnes(r.expected_straw_tonnes)}
                       </div>
                       <StatusChip status={r.harvest_status} />
@@ -279,7 +273,19 @@ export default function VillageIntelligence() {
                 <div className="text-[11px] text-[var(--text-muted)]">{fc.village_id}</div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-subtle)] p-3">
-                    <div className="text-[11px] text-[var(--text-muted)]">{t('villages.expectedHarvestLabel')}</div>
+                    <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
+                      <span>{t('villages.expectedHarvestLabel')}</span>
+                      <FormulaTooltip
+                        title={t('formula.harvestTitle')}
+                        formula={t('formula.harvestExpr')}
+                        inputs={[
+                          { label: 'Expected Date', value: formatDate(fc.harvest.expected_date) },
+                          { label: 'Selected Date', value: selectedDate },
+                          { label: 'Days Left', value: fc.days_to_harvest != null ? `${fc.days_to_harvest} d` : '—' },
+                        ]}
+                        sourceTag={`Sentinel-2 pass ${satellitePassDate}`}
+                      />
+                    </div>
                     <div className="text-lg font-extrabold text-white mt-0.5">{formatDate(fc.harvest.expected_date)}</div>
                     <div className="text-[11px] text-[var(--text-muted)]">
                       {t('villages.windowLabel', {
@@ -289,7 +295,18 @@ export default function VillageIntelligence() {
                     </div>
                   </div>
                   <div className="rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-subtle)] p-3">
-                    <div className="text-[11px] text-[var(--text-muted)]">{t('villages.expectedStrawLabel')}</div>
+                    <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
+                      <span>{t('villages.expectedStrawLabel')}</span>
+                      <FormulaTooltip
+                        title={t('formula.residueTitle')}
+                        formula={t('formula.residueExpr')}
+                        inputs={[
+                          { label: 'Area (ha)', value: activeRow?.paddy_area_ha != null ? `${formatNumber(activeRow.paddy_area_ha, 1)} ha` : '—' },
+                          { label: 'Expected', value: formatTonnes(fc.straw.expected_tonnes) },
+                        ]}
+                        sourceTag={`Source: ${fc.data_source || 'model'}`}
+                      />
+                    </div>
                     <div className="text-lg font-extrabold text-white tabular-nums mt-0.5">
                       {formatTonnes(fc.straw.expected_tonnes)} {t('common.estShort')}
                     </div>
@@ -343,8 +360,18 @@ export default function VillageIntelligence() {
                           <div>{opt.costLabel}: {formatINR(row.cost)}{t('common.perTonne')}</div>
                         </div>
 
-                        <div className="pt-1 border-t border-[var(--border-subtle)]/60 text-sm font-extrabold tabular-nums text-[#4ADE80]">
-                          {t('decisions.netLabel')} {row.net >= 0 ? '+' : ''}{formatINR(row.net)}{t('common.perTonne')}
+                        <div className="pt-1 border-t border-[var(--border-subtle)]/60 text-sm font-extrabold tabular-nums text-[#15803D] flex items-center justify-center gap-1.5">
+                          <span>{t('decisions.netLabel')} {row.net >= 0 ? '+' : ''}{formatINR(row.net)}{t('common.perTonne')}</span>
+                          <FormulaTooltip
+                            title={t('formula.economicsTitle')}
+                            formula={t('formula.economicsExpr')}
+                            inputs={[
+                              { label: opt.gainLabel, value: `${formatINR(row.gain)}/t` },
+                              { label: opt.costLabel, value: `${formatINR(row.cost)}/t` },
+                              { label: 'Net', value: `${row.net >= 0 ? '+' : ''}${formatINR(row.net)}/t` },
+                            ]}
+                            sourceTag="Modelled economics"
+                          />
                         </div>
                       </div>
                     )
@@ -362,6 +389,18 @@ export default function VillageIntelligence() {
                   </span>{' '}
                   <span className="text-[var(--text-muted)]">{t('decisions.assumptionNote')}</span>
                 </div>
+
+                <VoiceSummaryPlayer
+                  title={t('voice.optionsTitle')}
+                  text={buildResidueOptionsVoiceSummary({
+                    fc,
+                    dec: currentDec,
+                    selectedDate,
+                    mode,
+                    lang: i18n.language,
+                  })}
+                  selectedDate={selectedDate}
+                />
               </>
             )}
           </Card>
@@ -399,7 +438,7 @@ export default function VillageIntelligence() {
                     <span>{t('decisions.resetBaseline')}</span>
                   </button>
                   {currentDec && (
-                    <div className="text-xs font-bold text-[#4ADE80] tabular-nums">
+                    <div className="text-xs font-bold text-[#15803D] tabular-nums">
                       {t('decisions.simulatedBest')} {enumLabel('decisionOption', currentDec.best_option)} ({formatINR(currentDec.per_tonne_inr[currentDec.best_option]?.net)}{t('common.perTonne')})
                     </div>
                   )}
@@ -450,6 +489,18 @@ export default function VillageIntelligence() {
                 >
                   {t('villages.weatherTab')}
                 </button>
+                <FormulaTooltip
+                  title={t('formula.ndviTitle')}
+                  formula={t('formula.ndviExpr')}
+                  inputs={[
+                    {
+                      label: 'Latest NDVI',
+                      value: ndviData.length ? Number(ndviData[ndviData.length - 1].ndvi_mean).toFixed(3) : '—',
+                    },
+                    { label: 'Pass Date', value: satellitePassDate },
+                  ]}
+                  sourceTag={`Sentinel-2 5-day composite (${satellitePassDate})`}
+                />
               </div>
               <div className="h-48">
                 {seriesTab === 'ndvi' ? (

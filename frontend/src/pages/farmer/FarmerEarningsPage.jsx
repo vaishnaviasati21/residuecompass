@@ -7,14 +7,16 @@ import { EmptyState, Skeleton } from '../../components/ui/Feedback.jsx'
 import { Card, KpiCard, StageTracker } from '../../components/ui/Primitives.jsx'
 import { api } from '../../lib/api.js'
 import { useAuth } from '../../lib/auth.jsx'
+import { useDate } from '../../context/DateContext.jsx'
 import { formatDate, formatINR, formatNumber, formatTonnes } from '../../lib/format.js'
 
 export default function FarmerEarningsPage() {
   const { t } = useTranslation()
   const { user } = useAuth()
+  const { selectedDate } = useDate()
   const matchesQ = useQuery({
-    queryKey: ['farmer-earnings-matches', user?.village_id],
-    queryFn: () => api.matches({ village_id: user?.village_id, limit: 50 }),
+    queryKey: ['farmer-earnings-matches', user?.village_id, selectedDate],
+    queryFn: () => api.matches({ village_id: user?.village_id, limit: 50, as_of: selectedDate }),
     enabled: Boolean(user?.village_id),
   })
 

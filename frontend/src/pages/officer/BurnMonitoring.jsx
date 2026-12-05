@@ -3,11 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Calendar, CheckCircle2, ChevronLeft, ChevronRight, Clock, Flame, Users } from 'lucide-react'
 import { SunehriShell } from '../../components/layout/SunehriShell.jsx'
+import { FormulaTooltip } from '../../components/FormulaTooltip.jsx'
+import { PageGuideHelp } from '../../components/PageGuideHelp.jsx'
 import { SatelliteMap } from '../../components/map/SatelliteMap.jsx'
 import { ConfidenceBadge, StatusChip } from '../../components/ui/Badges.jsx'
 import { EmptyState, ErrorBanner, Skeleton } from '../../components/ui/Feedback.jsx'
 import { Card, KpiCard } from '../../components/ui/Primitives.jsx'
 import { api } from '../../lib/api.js'
+import { useDate } from '../../context/DateContext.jsx'
 import { useEnumLabel } from '../../lib/enums.js'
 import { formatDate, formatNumber } from '../../lib/format.js'
 
@@ -26,20 +29,25 @@ export default function BurnMonitoring() {
   const [showMore, setShowMore] = useState(false)
   const [toast, setToast] = useState('')
   const [actionErr, setActionErr] = useState(null)
+  const { selectedDate } = useDate()
 
-  const summaryQ = useQuery({ queryKey: ['burn-summary'], queryFn: () => api.burnSummary() })
+  const summaryQ = useQuery({
+    queryKey: ['burn-summary', selectedDate],
+    queryFn: () => api.burnSummary({ as_of: selectedDate }),
+  })
   const geoQ = useQuery({
-    queryKey: ['burn-villages-geo', district],
-    queryFn: () => api.villagesGeoJson({ district: district || undefined }),
+    queryKey: ['burn-villages-geo', district, selectedDate],
+    queryFn: () => api.villagesGeoJson({ district: district || undefined, as_of: selectedDate }),
   })
   const eventsQ = useQuery({
-    queryKey: ['burn-events', confidence, reviewFilter, page],
+    queryKey: ['burn-events', confidence, reviewFilter, page, selectedDate],
     queryFn: () =>
       api.burnEvents({
         confidence: confidence || undefined,
         review_status: reviewFilter || undefined,
         limit: PAGE_SIZE,
         offset: page * PAGE_SIZE,
+        as_of: selectedDate,
       }),
   })
 
@@ -113,9 +121,10 @@ export default function BurnMonitoring() {
       {(eventsQ.error || actionErr) && (
         <ErrorBanner error={actionErr || eventsQ.error} onRetry={eventsQ.refetch} />
       )}
+      <PageGuideHelp pageKey="burn" />
 
       {toast && (
-        <div className="rounded-xl border border-[#22C55E]/40 bg-[#163D27]/70 px-4 py-2 text-xs font-semibold text-[#4ADE80] flex items-center gap-2">
+        <div className="rounded-xl border border-[#1E4D33] bg-[#163826] px-4 py-2 text-xs font-semibold text-white flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
           <span>{toast}</span>
         </div>
@@ -123,7 +132,25 @@ export default function BurnMonitoring() {
 
       {/* Top KPI Strip (short non-truncated labels) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        <KpiCard icon={Calendar} tone="green" value={sum ? formatNumber(sum.total_events) : <Skeleton className="h-6 w-12" />} label={t('burn.totalEvents')} />
+        <KpiCard
+          icon={Calendar}
+          tone="green"
+          value={sum ? formatNumber(sum.total_events) : <Skeleton className="h-6 w-12" />}
+          label={
+            <span className="inline-flex items-center gap-1">
+              <span>{t('burn.totalEvents')}</span>
+              <FormulaTooltip
+                title={t('formula.burnTitle')}
+                formula={t('formula.burnExpr')}
+                inputs={[
+                  { label: 'Total', value: sum ? formatNumber(sum.total_events) : '—' },
+                  { label: 'Pending', value: sum ? formatNumber(sum.by_review_status?.pending || 0) : '—' },
+                ]}
+                sourceTag="NASA FIRMS + Sentinel-2 L2A"
+              />
+            </span>
+          }
+        />
         <KpiCard icon={AlertTriangle} tone="amber" value={sum ? formatNumber(sum.by_confidence?.HIGH || 0) : <Skeleton className="h-6 w-12" />} label={enumLabel('confidence', 'HIGH')} />
         <KpiCard icon={Flame} tone="orange" value={sum ? formatNumber(sum.by_confidence?.MEDIUM || 0) : <Skeleton className="h-6 w-12" />} label={enumLabel('confidence', 'MEDIUM')} />
         <KpiCard icon={Clock} tone="blue" value={sum ? formatNumber(sum.by_review_status?.pending || 0) : <Skeleton className="h-6 w-12" />} label={enumLabel('reviewStatus', 'pending')} />

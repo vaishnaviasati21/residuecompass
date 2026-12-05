@@ -1,6 +1,7 @@
 """Burn events router – listing, summary counts, and officer review workflow."""
 from __future__ import annotations
 
+from datetime import date
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query
@@ -25,6 +26,7 @@ def list_burn_events(
     review_status: Optional[str] = None,
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
+    as_of: Optional[date] = None,
 ):
     if _user.get("role") == "farmer":
         own_village = _user.get("village_id")
@@ -37,6 +39,7 @@ def list_burn_events(
         review_status=review_status,
         limit=limit,
         offset=offset,
+        as_of=as_of,
     )
 
 
@@ -44,13 +47,14 @@ def list_burn_events(
 def burn_events_summary(
     _user: CurrentUser,
     village_id: Optional[str] = None,
+    as_of: Optional[date] = None,
 ):
     if _user.get("role") == "farmer":
         own_village = _user.get("village_id")
         if village_id and village_id != own_village:
             raise forbidden("Farmers can only view burn summary for their own village.")
         village_id = own_village
-    return queries.get_burn_summary(village_id=village_id)
+    return queries.get_burn_summary(village_id=village_id, as_of=as_of)
 
 
 @router.post("/burn-events/{event_id}/review", response_model=BurnEvent)

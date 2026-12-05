@@ -3,9 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { useEnumLabel } from '../../lib/enums.js'
 
 const CONFIDENCE_STYLES = {
-  HIGH: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
-  MEDIUM: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
-  LOW: 'bg-red-500/15 text-red-300 border-red-500/35',
+  HIGH: 'bg-[#163826] text-white border-[#1C4E2C]',
+  MEDIUM: 'bg-[#FEF3C7] text-[#78350F] border-[#D99A00]',
+  LOW: 'bg-[#FEE2E2] text-[#7F1D1D] border-[#FCA5A5]',
 }
 
 export function ConfidenceBadge({ tag, reasons = [], showPrefix = false }) {
@@ -30,11 +30,11 @@ export function ConfidenceBadge({ tag, reasons = [], showPrefix = false }) {
 }
 
 const SOURCE_STYLES = {
-  model: { key: 'model', cls: 'bg-[#251D3D] text-[#C4B5FD] border-[#A78BFA]/35', Icon: Sparkles },
-  satellite: { key: 'satellite', cls: 'bg-[#122D3D] text-[#7DD3FC] border-[#38BDF8]/35', Icon: Database },
-  simulated: { key: 'simulated', cls: 'bg-[#3A2510] text-[#FCD34D] border-[#F5B301]/35', Icon: AlertTriangle },
-  sample: { key: 'sample', cls: 'bg-[#251D3D] text-[#C4B5FD] border-[#A78BFA]/35', Icon: Info },
-  optimizer: { key: 'optimizer', cls: 'bg-[#163D27] text-[#86EFAC] border-[#22C55E]/35', Icon: Sparkles },
+  model: { key: 'model', cls: 'bg-[#EDE9FE] text-[#4C1D95] border-[#C4B5FD]', Icon: Sparkles },
+  satellite: { key: 'satellite', cls: 'bg-[#E0F2FE] text-[#0F172A] border-[#7DD3FC]', Icon: Database },
+  simulated: { key: 'simulated', cls: 'bg-[#FEF3C7] text-[#78350F] border-[#D99A00]', Icon: AlertTriangle },
+  sample: { key: 'sample', cls: 'bg-[#EDE9FE] text-[#4C1D95] border-[#C4B5FD]', Icon: Info },
+  optimizer: { key: 'optimizer', cls: 'bg-[#163826] text-white border-[#1C4E2C]', Icon: Sparkles },
 }
 
 export function DataSourceBadge({ source = 'model' }) {
@@ -42,7 +42,7 @@ export function DataSourceBadge({ source = 'model' }) {
   const key = String(source || 'model').toLowerCase()
   const cfg = SOURCE_STYLES[key] || {
     key,
-    cls: 'bg-[#13241C] text-[var(--text-secondary)] border-[var(--border-pill)]',
+    cls: 'bg-[#F1F5F9] text-[#1E293B] border-[#CBD5E1]',
     Icon: Info,
   }
   const Icon = cfg.Icon
@@ -57,26 +57,26 @@ export function DataSourceBadge({ source = 'model' }) {
 }
 
 const STATUS_MAP = {
-  GROWING: { group: 'status', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/35', Icon: Clock },
-  READY_SOON: { group: 'status', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/35', Icon: AlertTriangle },
-  HARVESTED: { group: 'status', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35', Icon: CheckCircle2 },
-  PROPOSED: { group: 'matchStatus', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/35', Icon: Clock },
-  CONFIRMED: { group: 'matchStatus', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35', Icon: CheckCircle2 },
-  COMPLETED: { group: 'matchStatus', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/35', Icon: CheckCircle2 },
-  CANCELLED: { group: 'matchStatus', cls: 'bg-red-500/15 text-red-300 border-red-500/35', Icon: XCircle },
-  HIGH: { group: 'confidence', cls: 'bg-red-500/15 text-red-300 border-red-500/35', Icon: ShieldAlert },
-  MEDIUM: { group: 'confidence', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/35', Icon: AlertTriangle },
-  LOW: { group: 'confidence', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35', Icon: Info },
-  sent: { group: 'badges', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35', Icon: CheckCircle2 },
-  queued: { group: 'badges', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/35', Icon: Clock },
-  failed: { group: 'badges', cls: 'bg-red-500/15 text-red-300 border-red-500/35', Icon: XCircle },
-  done: { group: 'badges', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35', Icon: CheckCircle2 },
-  running: { group: 'badges', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/35', Icon: Clock },
-  pending: { group: 'reviewStatus', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/35', Icon: Clock },
-  reviewed_controlled: { group: 'reviewStatus', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35', Icon: CheckCircle2 },
-  field_team_dispatched: { group: 'reviewStatus', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/35', Icon: Info },
-  flagged: { group: 'reviewStatus', cls: 'bg-red-500/15 text-red-300 border-red-500/35', Icon: ShieldAlert },
-  false_positive: { group: 'reviewStatus', cls: 'bg-slate-500/15 text-slate-300 border-slate-500/35', Icon: XCircle },
+  GROWING: { group: 'status', cls: 'bg-[#E0F2FE] text-[#0F172A] border-[#7DD3FC]', Icon: Clock },
+  READY_SOON: { group: 'status', cls: 'bg-[#FEF3C7] text-[#78350F] border-[#D99A00]', Icon: AlertTriangle },
+  HARVESTED: { group: 'status', cls: 'bg-[#163826] text-white border-[#1C4E2C]', Icon: CheckCircle2 },
+  PROPOSED: { group: 'matchStatus', cls: 'bg-[#FEF3C7] text-[#78350F] border-[#D99A00]', Icon: Clock },
+  CONFIRMED: { group: 'matchStatus', cls: 'bg-[#163826] text-white border-[#1C4E2C]', Icon: CheckCircle2 },
+  COMPLETED: { group: 'matchStatus', cls: 'bg-[#163826] text-white border-[#1C4E2C]', Icon: CheckCircle2 },
+  CANCELLED: { group: 'matchStatus', cls: 'bg-[#FEE2E2] text-[#7F1D1D] border-[#FCA5A5]', Icon: XCircle },
+  HIGH: { group: 'confidence', cls: 'bg-[#FEE2E2] text-[#7F1D1D] border-[#FCA5A5]', Icon: ShieldAlert },
+  MEDIUM: { group: 'confidence', cls: 'bg-[#FEF3C7] text-[#78350F] border-[#D99A00]', Icon: AlertTriangle },
+  LOW: { group: 'confidence', cls: 'bg-[#163826] text-white border-[#1C4E2C]', Icon: Info },
+  sent: { group: 'badges', cls: 'bg-[#163826] text-white border-[#1C4E2C]', Icon: CheckCircle2 },
+  queued: { group: 'badges', cls: 'bg-[#FEF3C7] text-[#78350F] border-[#D99A00]', Icon: Clock },
+  failed: { group: 'badges', cls: 'bg-[#FEE2E2] text-[#7F1D1D] border-[#FCA5A5]', Icon: XCircle },
+  done: { group: 'badges', cls: 'bg-[#163826] text-white border-[#1C4E2C]', Icon: CheckCircle2 },
+  running: { group: 'badges', cls: 'bg-[#FEF3C7] text-[#78350F] border-[#D99A00]', Icon: Clock },
+  pending: { group: 'reviewStatus', cls: 'bg-[#FEF3C7] text-[#78350F] border-[#D99A00]', Icon: Clock },
+  reviewed_controlled: { group: 'reviewStatus', cls: 'bg-[#163826] text-white border-[#1C4E2C]', Icon: CheckCircle2 },
+  field_team_dispatched: { group: 'reviewStatus', cls: 'bg-[#FEF3C7] text-[#78350F] border-[#D99A00]', Icon: Info },
+  flagged: { group: 'reviewStatus', cls: 'bg-[#FEE2E2] text-[#7F1D1D] border-[#FCA5A5]', Icon: ShieldAlert },
+  false_positive: { group: 'reviewStatus', cls: 'bg-[#F1F5F9] text-[#1E293B] border-[#CBD5E1]', Icon: XCircle },
 }
 
 export function StatusChip({ status }) {
@@ -84,7 +84,7 @@ export function StatusChip({ status }) {
   const raw = String(status || '—')
   const cfg = STATUS_MAP[raw] || STATUS_MAP[raw.toLowerCase()] || {
     group: null,
-    cls: 'bg-[#14241D] text-[#E6F2EA] border-[#1F3A2D]',
+    cls: 'bg-[#163826] text-white border-[#1C4E2C]',
     Icon: Info,
   }
   const Icon = cfg.Icon

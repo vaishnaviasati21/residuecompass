@@ -3,32 +3,47 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { BarChart, Bar, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Flame, Handshake, Sprout } from 'lucide-react'
+import { Flame, Handshake, Info, Sprout } from 'lucide-react'
 import { SunehriShell } from '../../components/layout/SunehriShell.jsx'
+import { FormulaTooltip } from '../../components/FormulaTooltip.jsx'
+import { PageGuideHelp } from '../../components/PageGuideHelp.jsx'
+import { VoiceSummaryPlayer } from '../../components/VoiceSummaryPlayer.jsx'
 import { SatelliteMap } from '../../components/map/SatelliteMap.jsx'
 import { StatusChip } from '../../components/ui/Badges.jsx'
 import { ErrorBanner, Skeleton } from '../../components/ui/Feedback.jsx'
-import { Accordion, Card, KpiCard } from '../../components/ui/Primitives.jsx'
+import { Accordion, Card, KpiCard, RadialGauge } from '../../components/ui/Primitives.jsx'
 import { api } from '../../lib/api.js'
+import { useDate } from '../../context/DateContext.jsx'
 import { useEnumLabel } from '../../lib/enums.js'
 import { formatNumber, formatTonnes } from '../../lib/format.js'
+import { buildOfficerOverviewVoiceSummary } from '../../lib/voiceSummaries.js'
 
 export default function CommandCenter() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const enumLabel = useEnumLabel()
   const navigate = useNavigate()
   const [district, setDistrict] = useState('')
   const [search, setSearch] = useState('')
+  const { selectedDate, mode } = useDate()
 
-  const summaryQ = useQuery({ queryKey: ['dashboard-summary'], queryFn: api.dashboardSummary })
+  const summaryQ = useQuery({
+    queryKey: ['dashboard-summary', selectedDate],
+    queryFn: () => api.dashboardSummary({ as_of: selectedDate }),
+  })
   const timelineQ = useQuery({ queryKey: ['harvest-timeline'], queryFn: api.harvestTimeline })
   const geoQ = useQuery({
-    queryKey: ['villages-geojson', district],
-    queryFn: () => api.villagesGeoJson({ district: district || undefined }),
+    queryKey: ['villages-geojson', district, selectedDate],
+    queryFn: () => api.villagesGeoJson({ district: district || undefined, as_of: selectedDate }),
   })
-  const burnSumQ = useQuery({ queryKey: ['burn-summary'], queryFn: () => api.burnSummary() })
+  const burnSumQ = useQuery({
+    queryKey: ['burn-summary', selectedDate],
+    queryFn: () => api.burnSummary({ as_of: selectedDate }),
+  })
   const matchSumQ = useQuery({ queryKey: ['matches-summary'], queryFn: api.matchesSummary })
-  const matchesQ = useQuery({ queryKey: ['dash-matches'], queryFn: () => api.matches({ limit: 100 }) })
+  const matchesQ = useQuery({
+    queryKey: ['dash-matches', selectedDate],
+    queryFn: () => api.matches({ limit: 100, as_of: selectedDate }),
+  })
 
   const summary = summaryQ.data
   const burnSum = burnSumQ.data
@@ -54,18 +69,11 @@ export default function CommandCenter() {
 
   const top5Action = [...(filteredGeo?.features || [])]
     .map((f) => f.properties)
-    .filter((v) => !confirmedVillages.has(v.village_id) && (v.harvest_status === 'READY_SOON' || v.harvest_status === 'HARVESTED'))
+    .filter((v) => !confirmedVillages.has(v.village_id))
     .sort((a, b) => Number(b.expected_straw_tonnes || 0) - Number(a.expected_straw_tonnes || 0))
     .slice(0, 5)
 
-  const allMatches = matchesQ.data || []
-  const proposedTonnes = allMatches
-    .filter((m) => m.status === 'PROPOSED')
-    .reduce((s, m) => s + Number(m.tonnes || 0), 0)
-  const confirmedTonnes = allMatches
-    .filter((m) => m.status === 'CONFIRMED' || m.status === 'COMPLETED')
-    .reduce((s, m) => s + Number(m.tonnes || 0), 0)
-
+  const burnFreePct = summary ? Math.round(summary.burn_free_share * 1000) / 10 : 0
   const pendingAlerts = burnSum?.by_review_status?.pending ?? burnSum?.total_events ?? 0
 
   return (
@@ -77,6 +85,13 @@ export default function CommandCenter() {
       provenanceKey="topbar.provenanceModel"
     >
       {summaryQ.error && <ErrorBanner error={summaryQ.error} onRetry={summaryQ.refetch} />}
+      <PageGuideHelp pageKey="commandCenter" />
+
+      {/* Pilot replay banner */}
+      <div className="rounded-xl border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3.5 py-2 flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+        <Info className="h-3.5 w-3.5 text-[var(--accent-blue)] shrink-0" aria-hidden="true" />
+        <span>{t('dashboard.pilotReplayBanner')}</span>
+      </div>
 
       {/* Row 1: 3 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
@@ -84,9 +99,22 @@ export default function CommandCenter() {
           icon={Sprout}
           tone="green"
           value={summary ? formatTonnes(summary.tonnes_expected) : <Skeleton className="h-7 w-20" />}
-          label={t('dashboard.expectedStrawEst')}
+          label={
+            <span className="inline-flex items-center gap-1.5">
+              <span>{t('dashboard.expectedStrawEst')}</span>
+              <FormulaTooltip
+                title={t('formula.residueTitle')}
+                formula={t('formula.residueExpr')}
+                inputs={[
+                  { label: 'Villages', value: summary ? formatNumber(summary.villages_monitored) : '—' },
+                  { label: 'Expected', value: summary ? formatTonnes(summary.tonnes_expected) : '—' },
+                ]}
+                sourceTag="Modelled (Sentinel-2 + DES yield)"
+              />
+            </span>
+          }
           badge={
-            <span className="inline-block rounded-full bg-[#163D27] border border-[#22C55E]/30 px-2 py-0.5 text-[10px] font-semibold text-[#4ADE80]">
+            <span className="inline-block rounded-full bg-[#163D27] border border-[#22C55E]/30 px-2 py-0.5 text-[10px] font-semibold text-white">
               {summary
                 ? t('dashboard.villagesBadge', { count: formatNumber(summary.villages_monitored) })
                 : t('dashboard.pilotBadge')}
@@ -97,14 +125,22 @@ export default function CommandCenter() {
         <KpiCard
           icon={Handshake}
           tone="blue"
-          value={formatTonnes(confirmedTonnes)}
-          label={t('dashboard.strawMatched')}
-          footnote={t('common.proposedConfirmed', {
-            proposed: formatNumber(proposedTonnes, 0),
-            confirmed: formatNumber(confirmedTonnes, 0),
-          })}
+          value={summary ? formatTonnes(summary.tonnes_matched) : <Skeleton className="h-7 w-16" />}
+          label={
+            <span className="inline-flex items-center gap-1.5">
+              <span>{t('dashboard.strawMatched')}</span>
+              <FormulaTooltip
+                title={t('formula.economicsTitle')}
+                formula={t('formula.economicsExpr')}
+                inputs={[
+                  { label: 'Matched', value: summary ? formatTonnes(summary.tonnes_matched) : '—' },
+                ]}
+                sourceTag="Simulated logistics"
+              />
+            </span>
+          }
           badge={
-            <span className="inline-block rounded-full bg-[#163D27] border border-[#22C55E]/30 px-2 py-0.5 text-[10px] font-semibold text-[#4ADE80]">
+            <span className="inline-block rounded-full bg-[#163D27] border border-[#22C55E]/30 px-2 py-0.5 text-[10px] font-semibold text-white">
               {matchSum ? t('dashboard.confirmedBadge', { count: matchSum.by_status?.CONFIRMED || 0 }) : enumLabel('badges', 'simulated')}
             </span>
           }
@@ -114,7 +150,20 @@ export default function CommandCenter() {
           icon={Flame}
           tone="orange"
           value={burnSum ? formatNumber(pendingAlerts) : <Skeleton className="h-7 w-16" />}
-          label={t('dashboard.burnAlertsToReview')}
+          label={
+            <span className="inline-flex items-center gap-1.5">
+              <span>{t('dashboard.burnAlertsToReview')}</span>
+              <FormulaTooltip
+                title={t('formula.burnTitle')}
+                formula={t('formula.burnExpr')}
+                inputs={[
+                  { label: 'Pending', value: burnSum ? formatNumber(pendingAlerts) : '—' },
+                  { label: 'Total', value: burnSum ? formatNumber(burnSum.total_events) : '—' },
+                ]}
+                sourceTag="NASA FIRMS + Sentinel-2 L2A"
+              />
+            </span>
+          }
           badge={
             <span className="inline-block rounded-full bg-[#3A2510] border border-[#FF8A1F]/35 px-2 py-0.5 text-[10px] font-semibold text-[#FBBF24]">
               {t('dashboard.firmsDnbr', { count: burnSum ? formatNumber(burnSum.total_events) : '—' })}
@@ -124,6 +173,20 @@ export default function CommandCenter() {
       </div>
 
       {/* Row 2: Map + Top 5 Villages Needing Action */}
+      {summary && (
+        <VoiceSummaryPlayer
+          title={t('voice.officerTitle')}
+          text={buildOfficerOverviewVoiceSummary({
+            summary,
+            burnSum,
+            matchSum,
+            selectedDate,
+            mode,
+            lang: i18n.language,
+          })}
+          selectedDate={selectedDate}
+        />
+      )}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
         <Card
           className="lg:col-span-7"
@@ -217,6 +280,23 @@ export default function CommandCenter() {
               </BarChart>
             </ResponsiveContainer>
           )}
+        </div>
+      </Accordion>
+
+      <Accordion title={t('dashboard.additionalIndicators')}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] p-4">
+            <div className="text-xs text-[var(--text-muted)]">{t('dashboard.activeFireVillages')}</div>
+            <div className="text-2xl font-extrabold tabular-nums text-white mt-1">
+              {summary ? formatNumber(summary.high_risk_count) : '—'}
+            </div>
+            <div className="text-[11px] text-[var(--text-muted)] mt-1">{t('dashboard.estimatedNotVerified')}</div>
+          </div>
+          <RadialGauge
+            value={burnFreePct}
+            label={t('dashboard.burnFreeShare')}
+            sublabel={t('dashboard.estimatedNotVerified')}
+          />
         </div>
       </Accordion>
     </SunehriShell>

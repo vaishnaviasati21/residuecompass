@@ -17,7 +17,7 @@ import app.models.tables  # noqa: F401  – register ORM metadata
 config = context.config
 config.set_main_option(
     "sqlalchemy.url",
-    settings.DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1),
+    settings.DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1).replace("%", "%%"),
 )
 
 if config.config_file_name:

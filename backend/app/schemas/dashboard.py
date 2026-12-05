@@ -1,5 +1,7 @@
 from datetime import date
+from typing import Optional
 from pydantic import BaseModel
+from app.schemas.common import ObservationWindow
 
 
 class DashboardSummary(BaseModel):
@@ -10,6 +12,8 @@ class DashboardSummary(BaseModel):
     high_risk_count: int
     role_scope: str
     data_provenance_note: str
+    as_of: Optional[date] = None
+    observation_window: Optional[ObservationWindow] = None
 
 
 class HarvestTimelineWeek(BaseModel):

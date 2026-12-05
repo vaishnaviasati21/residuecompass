@@ -7,6 +7,7 @@ import { DataSourceBadge, StatusChip } from '../../components/ui/Badges.jsx'
 import { ErrorBanner, Skeleton } from '../../components/ui/Feedback.jsx'
 import { Card } from '../../components/ui/Primitives.jsx'
 import { api } from '../../lib/api.js'
+import { useDate } from '../../context/DateContext.jsx'
 import { formatDate } from '../../lib/format.js'
 
 const JOBS = [
@@ -39,12 +40,13 @@ export default function OperationsPage() {
   const [newTargetId, setNewTargetId] = useState('')
   const [createdUserMsg, setCreatedUserMsg] = useState('')
 
+  const { selectedDate } = useDate()
   const healthQ = useQuery({ queryKey: ['health'], queryFn: api.health, staleTime: 30_000 })
   const provQ = useQuery({ queryKey: ['provenance'], queryFn: api.provenance })
   const notifQ = useQuery({ queryKey: ['ops-notifications'], queryFn: () => api.notifications({ limit: 30 }) })
   const villagesQ = useQuery({
-    queryKey: ['ops-villages', villageSearch],
-    queryFn: () => api.villages({ search: villageSearch || undefined, limit: 100 }),
+    queryKey: ['ops-villages', villageSearch, selectedDate],
+    queryFn: () => api.villages({ search: villageSearch || undefined, limit: 100, as_of: selectedDate }),
   })
   const buyersQ = useQuery({ queryKey: ['ops-buyers'], queryFn: () => api.buyers() })
 
@@ -353,7 +355,7 @@ export default function OperationsPage() {
         {/* Create User Form */}
         <Card className="lg:col-span-12" title={t('operations.createUserTitle')}>
           {createdUserMsg && (
-            <div className="flex items-center gap-2 rounded-xl border border-[#22C55E]/40 bg-[#163D27]/50 px-3 py-2 text-xs text-[#4ADE80]">
+            <div className="flex items-center gap-2 rounded-xl border border-[#1E4D33] bg-[#163826] px-3 py-2 text-xs text-white">
               <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{createdUserMsg}</span>
             </div>

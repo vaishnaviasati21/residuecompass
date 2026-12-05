@@ -6,6 +6,7 @@ import { EmptyState, Skeleton } from '../../components/ui/Feedback.jsx'
 import { Card, RadialGauge } from '../../components/ui/Primitives.jsx'
 import { api } from '../../lib/api.js'
 import { useAuth } from '../../lib/auth.jsx'
+import { useDate } from '../../context/DateContext.jsx'
 import { useEnumLabel } from '../../lib/enums.js'
 import { formatDate, formatINR, formatNumber } from '../../lib/format.js'
 
@@ -13,9 +14,10 @@ export function BuyerSchedulePage() {
   const { t } = useTranslation()
   const enumLabel = useEnumLabel()
   const { user } = useAuth()
+  const { selectedDate } = useDate()
   const matchesQ = useQuery({
-    queryKey: ['buyer-schedule', user?.buyer_id],
-    queryFn: () => api.matches({ buyer_id: user?.buyer_id || undefined, limit: 100 }),
+    queryKey: ['buyer-schedule', user?.buyer_id, selectedDate],
+    queryFn: () => api.matches({ buyer_id: user?.buyer_id || undefined, limit: 100, as_of: selectedDate }),
   })
 
   const sorted = [...(matchesQ.data || [])].sort((a, b) => String(a.pickup_date).localeCompare(String(b.pickup_date)))

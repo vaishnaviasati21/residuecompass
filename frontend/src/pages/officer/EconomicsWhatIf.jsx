@@ -7,6 +7,7 @@ import { SunehriShell } from '../../components/layout/SunehriShell.jsx'
 import { ConfidenceBadge, DataSourceBadge } from '../../components/ui/Badges.jsx'
 import { EmptyState, ErrorBanner, Skeleton } from '../../components/ui/Feedback.jsx'
 import { api } from '../../lib/api.js'
+import { useDate } from '../../context/DateContext.jsx'
 import { useEnumLabel } from '../../lib/enums.js'
 import { formatINR } from '../../lib/format.js'
 
@@ -17,6 +18,7 @@ export default function EconomicsWhatIf() {
   const [overrideSliders, setOverrideSliders] = useState(null)
   const [simResult, setSimResult] = useState(null)
   const debounceRef = useRef(null)
+  const { selectedDate } = useDate()
 
   const BOUNDS = [
     { key: 'fertilizer_value_per_tonne', label: t('decisions.fertilizerValue'), unit: t('common.perTonne'), min: 0, max: 5000, step: 20, prefix: '₹' },
@@ -33,8 +35,8 @@ export default function EconomicsWhatIf() {
   ]
 
   const villagesQ = useQuery({
-    queryKey: ['econ-villages'],
-    queryFn: () => api.villages({ limit: 100 }),
+    queryKey: ['econ-villages', selectedDate],
+    queryFn: () => api.villages({ limit: 100, as_of: selectedDate }),
   })
   const villages = villagesQ.data || []
   const villageId = selectedId || villages[0]?.village_id || ''
@@ -176,7 +178,7 @@ export default function EconomicsWhatIf() {
                         </div>
                       </div>
 
-                      <div className="pt-1 border-t border-[var(--border-subtle)]/60 text-sm font-extrabold tabular-nums text-[#4ADE80]">
+                      <div className="pt-1 border-t border-[var(--border-subtle)]/60 text-sm font-extrabold tabular-nums text-[#15803D]">
                         {t('decisions.netLabel')} {row.net >= 0 ? '+' : ''}
                         {formatINR(row.net)}{t('common.perTonne')}
                       </div>
@@ -253,7 +255,7 @@ export default function EconomicsWhatIf() {
 
                 <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subcard)] px-3 py-2 text-xs tabular-nums">
                   {t('decisions.simulatedBest')}{' '}
-                  <span className="font-extrabold uppercase text-[#4ADE80]">
+                  <span className="font-extrabold uppercase text-[#15803D]">
                     {enumLabel('decisionOption', current.best_option)} (
                     {current.per_tonne_inr[current.best_option]?.net >= 0 ? '+' : ''}
                     {formatINR(current.per_tonne_inr[current.best_option]?.net)}{t('common.perTonne')}{' '}

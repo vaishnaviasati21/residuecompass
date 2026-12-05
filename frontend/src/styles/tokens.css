@@ -16,47 +16,47 @@
   --login-btn-primary: #216E39;
   --login-btn-primary-hover: #1A5A2E;
 
-  /* Dark dashboard layout & surfaces (01-07 references at 1440px) */
-  --bg-canvas: #08110D;
-  --bg-sidebar: #0A1510;
-  --bg-topbar: #0C1913;
-  --bg-panel: rgba(14, 27, 21, 0.88);
-  --bg-panel-top: rgba(19, 36, 28, 0.92);
-  --bg-panel-elevated: #13241C;
-  --bg-subcard: #0C1712;
-  --bg-active-nav: linear-gradient(90deg, #1E6B43 0%, #133B26 100%);
-  --bg-best-card: linear-gradient(180deg, rgba(24, 62, 40, 0.92) 0%, rgba(16, 40, 26, 0.95) 100%);
+  /* Distressed Parchment & Golden Harvest Dashboard Tokens */
+  --bg-canvas: #EAE2D5;
+  --bg-sidebar: #18110A;
+  --bg-topbar: transparent;
+  --bg-panel: #F5F0E6;
+  --bg-panel-top: #F5F0E6;
+  --bg-panel-elevated: #FAF6EE;
+  --bg-subcard: #EDE5D5;
+  --bg-active-nav: rgba(214, 178, 106, 0.18);
+  --bg-best-card: linear-gradient(180deg, #F5F0E6 0%, #EBE2D0 100%);
 
   /* Borders & Elevation */
-  --border-subtle: #1C3629;
-  --border-pill: #244234;
-  --border-active: rgba(34, 197, 94, 0.45);
-  --glow-active: 0 0 20px rgba(34, 197, 94, 0.22);
-  --panel-shadow: 0 12px 32px rgba(4, 10, 7, 0.42);
+  --border-subtle: #DFD6C2;
+  --border-pill: #D5C7AC;
+  --border-active: rgba(214, 178, 106, 0.5);
+  --glow-active: 0 0 18px rgba(214, 178, 106, 0.22);
+  --panel-shadow: 0 4px 12px rgba(90, 70, 50, 0.08);
 
   /* Layout Dimensions */
   --sidebar-width: 220px;
   --topbar-height: 88px;
   --content-padding: 20px;
-  --panel-radius: 16px;
-  --panel-blur: 14px;
+  --panel-radius: 12px;
+  --panel-blur: 0px;
   --pill-radius: 9999px;
   --pill-height: 38px;
   --kpi-icon-size: 56px;
 
   /* Typography */
   --font-sans: 'Inter', 'Noto Sans Devanagari', 'Noto Sans Gurmukhi', system-ui, -apple-system, sans-serif;
-  --text-primary: #EAF4EE;
-  --text-secondary: #C6DCD0;
-  --text-muted: #88A294;
+  --text-primary: #2A1A0C;
+  --text-secondary: #3D2612;
+  --text-muted: #6E5840;
 
   /* Semantic & Provenance Accents */
-  --accent-green: #22C55E;
-  --accent-green-bright: #4ADE80;
-  --accent-green-deep: #1E6B43;
-  --accent-amber: #F5B301;
-  --accent-red: #EF4444;
-  --accent-orange: #FF8A1F;
-  --accent-blue: #38BDF8;
-  --accent-purple: #A78BFA;
+  --accent-green: #1C4429;
+  --accent-green-bright: #15803D;
+  --accent-green-deep: #1C4E2C;
+  --accent-amber: #B45309;
+  --accent-red: #9E3424;
+  --accent-orange: #C68A4C;
+  --accent-blue: #2F5C6E;
+  --accent-purple: #6A4F7A;
 }

@@ -9,6 +9,7 @@ Ownership and status guards are enforced with a **single atomic UPDATE**
 in one SQL statement; zero rows returned means either not-found, wrong-owner,
 or wrong-status – a follow-up read distinguishes these cases for the error message.
 """
+from datetime import date
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query
@@ -107,6 +108,7 @@ def list_matches(
     village_id: Optional[str] = None,
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
+    as_of: Optional[date] = None,
 ):
     """List matches, scoped by the caller's role."""
     role = _user.get("role")
@@ -126,6 +128,7 @@ def list_matches(
         buyer_id=buyer_id,
         limit=limit,
         offset=offset,
+        as_of=as_of,
     )
 
 
