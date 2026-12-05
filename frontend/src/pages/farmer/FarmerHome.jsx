@@ -3,14 +3,19 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { CalendarCheck, CheckCircle2, Factory, HandCoins, Sprout } from 'lucide-react'
 import { SunehriShell } from '../../components/layout/SunehriShell.jsx'
+import { FormulaTooltip } from '../../components/FormulaTooltip.jsx'
+import { PageGuideHelp } from '../../components/PageGuideHelp.jsx'
+import { VoiceSummaryPlayer } from '../../components/VoiceSummaryPlayer.jsx'
 import { ConfidenceBadge, DataSourceBadge, StatusChip } from '../../components/ui/Badges.jsx'
 import { EmptyState, ErrorBanner, Skeleton } from '../../components/ui/Feedback.jsx'
 import { Accordion, Card, StageTracker } from '../../components/ui/Primitives.jsx'
 import { setLanguage } from '../../i18n/index.js'
 import { api } from '../../lib/api.js'
 import { useAuth } from '../../lib/auth.jsx'
+import { useDate } from '../../context/DateContext.jsx'
 import { useEnumLabel } from '../../lib/enums.js'
 import { formatDate, formatINR, formatNumber, formatTonnes } from '../../lib/format.js'
+import { buildFarmerDailyVoiceSummary, buildResidueOptionsVoiceSummary } from '../../lib/voiceSummaries.js'
 
 export default function FarmerHome() {
   const { t, i18n } = useTranslation()
@@ -26,9 +31,10 @@ export default function FarmerHome() {
   }, [])
 
   const villageId = user?.village_id
+  const { selectedDate, satellitePassDate, mode } = useDate()
   const fcQ = useQuery({
-    queryKey: ['farmer-forecast', villageId],
-    queryFn: () => api.forecast(villageId),
+    queryKey: ['farmer-forecast', villageId, selectedDate],
+    queryFn: () => api.forecast(villageId, { as_of: selectedDate }),
     enabled: Boolean(villageId),
   })
   const decQ = useQuery({
@@ -37,8 +43,8 @@ export default function FarmerHome() {
     enabled: Boolean(villageId),
   })
   const matchesQ = useQuery({
-    queryKey: ['farmer-matches', villageId],
-    queryFn: () => api.matches({ village_id: villageId, limit: 20 }),
+    queryKey: ['farmer-matches', villageId, selectedDate],
+    queryFn: () => api.matches({ village_id: villageId, limit: 20, as_of: selectedDate }),
     enabled: Boolean(villageId),
   })
   const notifQ = useQuery({
@@ -69,14 +75,39 @@ export default function FarmerHome() {
     matchNotifs[0]?.body ||
     null
 
+  const dailyVoiceText = buildFarmerDailyVoiceSummary({
+    fc,
+    dec,
+    activeMatch,
+    selectedDate,
+    mode,
+    lang: i18n.language,
+  })
+  const optionsVoiceText = buildResidueOptionsVoiceSummary({
+    fc,
+    dec,
+    selectedDate,
+    mode,
+    lang: i18n.language,
+  })
+
   return (
     <SunehriShell>
       {err && <ErrorBanner error={err} />}
+      <PageGuideHelp pageKey="farmer" />
 
       {!villageId ? (
         <EmptyState title={t('farmer.noVillageLinked')} />
       ) : (
         <div className="max-w-2xl mx-auto space-y-4 text-base sm:text-[18px]">
+          {dailyVoiceText && (
+            <VoiceSummaryPlayer
+              title={t('voice.dailyTitle')}
+              text={dailyVoiceText}
+              selectedDate={selectedDate}
+            />
+          )}
+
           {/* (a) Harvest window + Your village's straw (estimate) */}
           <Card title={t('farmer.harvestStatus')}>
             {fcQ.isLoading ? (
@@ -86,6 +117,16 @@ export default function FarmerHome() {
                 <div className="flex flex-wrap items-center gap-2.5">
                   <StatusChip status={fc.harvest.status} />
                   <span className="text-xl font-extrabold text-white">{formatDate(fc.harvest.expected_date)}</span>
+                  <FormulaTooltip
+                    title={t('formula.harvestTitle')}
+                    formula={t('formula.harvestExpr')}
+                    inputs={[
+                      { label: 'Expected Date', value: formatDate(fc.harvest.expected_date) },
+                      { label: 'Selected Date', value: selectedDate },
+                      { label: 'Days Left', value: fc.days_to_harvest != null ? `${fc.days_to_harvest} d` : '—' },
+                    ]}
+                    sourceTag={`Sentinel-2 pass ${satellitePassDate}`}
+                  />
                 </div>
                 <div className="text-sm text-[var(--text-secondary)]">
                   {t('farmer.expectedWindow', {
@@ -99,7 +140,18 @@ export default function FarmerHome() {
                     <Sprout className="h-6 w-6" aria-hidden="true" />
                   </div>
                   <div className="space-y-1">
-                    <div className="text-xs text-[var(--text-muted)]">{t('farmer.villageStrawEst')}</div>
+                    <div className="text-xs text-[var(--text-muted)] flex items-center gap-1.5">
+                      <span>{t('farmer.villageStrawEst')}</span>
+                      <FormulaTooltip
+                        title={t('formula.residueTitle')}
+                        formula={t('formula.residueExpr')}
+                        inputs={[
+                          { label: 'Expected', value: formatTonnes(fc.straw.expected_tonnes) },
+                          { label: 'Range', value: `${formatNumber(fc.straw.low_tonnes, 0)}–${formatNumber(fc.straw.high_tonnes, 0)} t` },
+                        ]}
+                        sourceTag={`Source: ${fc.data_source || 'model'}`}
+                      />
+                    </div>
                     <div className="text-xl font-extrabold tabular-nums text-white">
                       {formatTonnes(fc.straw.expected_tonnes)}
                     </div>
@@ -132,8 +184,16 @@ export default function FarmerHome() {
                     <HandCoins className="h-6 w-6" aria-hidden="true" />
                   </div>
                   <div className="space-y-1">
-                    <div className="text-lg font-extrabold text-[#4ADE80]">
-                      {t('farmer.bestChoiceLabel', { choice: enumLabel('decisionOption', dec.best_option) })}
+                    <div className="text-lg font-extrabold text-[#15803D] flex items-center gap-1.5">
+                      <span>{t('farmer.bestChoiceLabel', { choice: enumLabel('decisionOption', dec.best_option) })}</span>
+                      <FormulaTooltip
+                        title={t('formula.economicsTitle')}
+                        formula={t('formula.economicsExpr')}
+                        inputs={[
+                          { label: 'Net', value: `${formatINR(dec.per_tonne_inr[dec.best_option]?.net)}/t` },
+                        ]}
+                        sourceTag="Modelled economics"
+                      />
                     </div>
                     <p className="text-sm text-[var(--text-primary)]">
                       {t('farmer.keepPerTonneNote', {
@@ -142,6 +202,14 @@ export default function FarmerHome() {
                     </p>
                   </div>
                 </div>
+
+                {optionsVoiceText && (
+                  <VoiceSummaryPlayer
+                    title={t('voice.optionsTitle')}
+                    text={optionsVoiceText}
+                    selectedDate={selectedDate}
+                  />
+                )}
 
                 <Accordion title={t('farmer.seeAll3Options')}>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
@@ -154,7 +222,7 @@ export default function FarmerHome() {
                         <div className="text-[var(--text-muted)]">
                           {t('decisions.costLabel')}: {formatINR(dec.per_tonne_inr[opt]?.cost)}
                         </div>
-                        <div className="font-extrabold text-[#4ADE80]">
+                        <div className="font-extrabold text-[#15803D]">
                           {t('decisions.netLabel')}: {formatINR(dec.per_tonne_inr[opt]?.net)}{t('common.perTonne')}
                         </div>
                       </div>
@@ -225,7 +293,7 @@ export default function FarmerHome() {
                   className={`w-full min-h-[52px] rounded-xl py-3 px-4 text-base font-extrabold flex items-center justify-center gap-2 transition-colors ${
                     activeMatch.status === 'PROPOSED'
                       ? 'bg-[var(--accent-green)] hover:bg-[#16A34A] text-[#07150D]'
-                      : 'bg-[#163D27] border border-[#22C55E]/40 text-[#4ADE80] cursor-not-allowed'
+                      : 'bg-[#163D27] border border-[#22C55E]/40 text-white cursor-not-allowed'
                   }`}
                 >
                   <CheckCircle2 className="h-5 w-5" aria-hidden="true" />

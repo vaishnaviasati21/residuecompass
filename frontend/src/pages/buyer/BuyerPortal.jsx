@@ -3,27 +3,36 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2 } from 'lucide-react'
 import { SunehriShell } from '../../components/layout/SunehriShell.jsx'
+import { FormulaTooltip } from '../../components/FormulaTooltip.jsx'
+import { PageGuideHelp } from '../../components/PageGuideHelp.jsx'
+import { VoiceSummaryPlayer } from '../../components/VoiceSummaryPlayer.jsx'
 import { StatusChip } from '../../components/ui/Badges.jsx'
 import { EmptyState, ErrorBanner, Skeleton } from '../../components/ui/Feedback.jsx'
 import { Card } from '../../components/ui/Primitives.jsx'
 import { api } from '../../lib/api.js'
 import { useAuth } from '../../lib/auth.jsx'
+import { useDate } from '../../context/DateContext.jsx'
 import { useEnumLabel } from '../../lib/enums.js'
 import { formatDate, formatINR, formatNumber } from '../../lib/format.js'
+import { buildBuyerSupplyVoiceSummary } from '../../lib/voiceSummaries.js'
 
 export default function BuyerPortal() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const enumLabel = useEnumLabel()
   const { user } = useAuth()
   const qc = useQueryClient()
   const [actionErr, setActionErr] = useState(null)
+  const { selectedDate, mode } = useDate()
 
   const matchesQ = useQuery({
-    queryKey: ['buyer-matches', user?.buyer_id],
-    queryFn: () => api.matches({ buyer_id: user?.buyer_id || undefined, limit: 100 }),
+    queryKey: ['buyer-matches', user?.buyer_id, selectedDate],
+    queryFn: () => api.matches({ buyer_id: user?.buyer_id || undefined, limit: 100, as_of: selectedDate }),
   })
   const capQ = useQuery({ queryKey: ['buyer-capacity'], queryFn: api.buyersCapacity })
-  const geoQ = useQuery({ queryKey: ['buyer-villages-geo'], queryFn: () => api.villagesGeoJson() })
+  const geoQ = useQuery({
+    queryKey: ['buyer-villages-geo', selectedDate],
+    queryFn: () => api.villagesGeoJson({ as_of: selectedDate }),
+  })
 
   const invalidate = () => {
     setActionErr(null)
@@ -91,6 +100,7 @@ export default function BuyerPortal() {
       {(matchesQ.error || actionErr) && (
         <ErrorBanner error={actionErr || matchesQ.error} onRetry={matchesQ.refetch} />
       )}
+      <PageGuideHelp pageKey="buyer" />
 
       {/* Top Capacity Bar */}
       <Card title={myCap ? myCap.name : t('buyer.dailyPlantCap')}>
@@ -99,11 +109,23 @@ export default function BuyerPortal() {
         ) : capPerDay > 0 ? (
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-white">
-                {t('buyer.bookedOfDay', {
-                  booked: formatNumber(matchedPerDay, 0),
-                  total: formatNumber(capPerDay, 0),
-                })}
+              <span className="font-semibold text-white inline-flex items-center gap-1.5">
+                <span>
+                  {t('buyer.bookedOfDay', {
+                    booked: formatNumber(matchedPerDay, 0),
+                    total: formatNumber(capPerDay, 0),
+                  })}
+                </span>
+                <FormulaTooltip
+                  title={t('formula.residueTitle')}
+                  formula={t('formula.residueExpr')}
+                  inputs={[
+                    { label: 'Booked', value: `${formatNumber(matchedPerDay, 0)} t/day` },
+                    { label: 'Capacity', value: `${formatNumber(capPerDay, 0)} t/day` },
+                    { label: 'Utilisation', value: `${utilPct}%` },
+                  ]}
+                  sourceTag="Simulated plant capacity"
+                />
               </span>
               <span className="font-bold tabular-nums text-[var(--accent-green-bright)]">{utilPct}%</span>
             </div>
@@ -113,6 +135,17 @@ export default function BuyerPortal() {
                 style={{ width: `${utilPct}%` }}
               />
             </div>
+            <VoiceSummaryPlayer
+              title={t('voice.buyerTitle')}
+              text={buildBuyerSupplyVoiceSummary({
+                myCap,
+                matches,
+                selectedDate,
+                mode,
+                lang: i18n.language,
+              })}
+              selectedDate={selectedDate}
+            />
           </div>
         ) : (
           <div className="text-xs text-[var(--text-muted)]">{t('common.capacityNotSet')}</div>
@@ -166,7 +199,7 @@ export default function BuyerPortal() {
                       {action.label}
                     </button>
                   ) : (
-                    <div className="w-full min-h-[42px] rounded-lg border border-[var(--border-subtle)] bg-[#101C17] flex items-center justify-center gap-1.5 text-xs font-semibold text-[#4ADE80]">
+                    <div className="w-full min-h-[42px] rounded-lg border border-[#1E4D33] bg-[#12301F] flex items-center justify-center gap-1.5 text-xs font-semibold text-white">
                       <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                       <span>{m.fulfilment_stage === 'delivered' || m.status === 'COMPLETED' ? t('buyer.doneCheck') : enumLabel('matchStatus', m.status)}</span>
                     </div>

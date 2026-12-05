@@ -7,9 +7,15 @@ backup_checkpoint/
 .env
 .env.*
 !.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
 frontend/.env
 frontend/.env.*
 !frontend/.env.example
+*.pem
+*.key
+node_modules/
 
 # Python
 __pycache__/

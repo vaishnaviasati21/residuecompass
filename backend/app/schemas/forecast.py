@@ -1,6 +1,7 @@
 from datetime import date, datetime
-from typing import List, Literal
+from typing import Any, List, Literal, Optional
 from pydantic import BaseModel
+from app.schemas.common import ObservationWindow
 
 
 class Harvest(BaseModel):
@@ -32,3 +33,10 @@ class Forecast(BaseModel):
     model_version: str
     data_source: str = "model"
     generated_at: datetime
+    as_of: Optional[date] = None
+    harvest_status: Optional[str] = None
+    days_to_harvest: Optional[int] = None
+    days_left_to_sow: Optional[int] = None
+    active_ndvi: Optional[dict[str, Any]] = None
+    daily_weather: Optional[dict[str, Any]] = None
+    observation_window: Optional[ObservationWindow] = None

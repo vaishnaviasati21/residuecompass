@@ -107,7 +107,7 @@ export function StageTracker({ currentStage = 'assigned', compact = false }) {
                   isDone
                     ? 'bg-[#1E6B43] border-[var(--accent-green)]/60 text-white'
                     : isActive
-                      ? 'bg-gradient-to-r from-[#22C55E] to-[#16A34A] border-[#4ADE80] text-[#07150D] shadow-[0_0_16px_rgba(34,197,94,0.3)]'
+                      ? 'bg-[#12301F] border-[#D99A00] text-white shadow-[0_0_16px_rgba(18,48,31,0.28)]'
                       : 'bg-[var(--bg-subcard)] border-[var(--border-subtle)] text-[var(--text-muted)]'
                 }`}
               >

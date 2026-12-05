@@ -2,13 +2,18 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { SunehriShell } from '../../components/layout/SunehriShell.jsx'
+import { FormulaTooltip } from '../../components/FormulaTooltip.jsx'
+import { PageGuideHelp } from '../../components/PageGuideHelp.jsx'
+import { VoiceSummaryPlayer } from '../../components/VoiceSummaryPlayer.jsx'
 import { SatelliteMap } from '../../components/map/SatelliteMap.jsx'
 import { StatusChip } from '../../components/ui/Badges.jsx'
 import { EmptyState, ErrorBanner, Skeleton } from '../../components/ui/Feedback.jsx'
 import { Accordion, Card, StageTracker } from '../../components/ui/Primitives.jsx'
 import { api } from '../../lib/api.js'
+import { useDate } from '../../context/DateContext.jsx'
 import { useEnumLabel } from '../../lib/enums.js'
 import { formatDate, formatINR, formatNumber, formatTonnes } from '../../lib/format.js'
+import { buildMatchesVoiceSummary } from '../../lib/voiceSummaries.js'
 
 const STAGE_NEXT = {
   assigned: 'baled',
@@ -17,22 +22,26 @@ const STAGE_NEXT = {
 }
 
 export default function MatchOperations() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const enumLabel = useEnumLabel()
   const qc = useQueryClient()
   const [statusFilter, setStatusFilter] = useState('')
   const [selectedId, setSelectedId] = useState(null)
   const [cancelTarget, setCancelTarget] = useState(null)
   const [actionErr, setActionErr] = useState(null)
+  const { selectedDate, mode } = useDate()
 
   const summaryQ = useQuery({ queryKey: ['matches-summary'], queryFn: api.matchesSummary })
   const matchesQ = useQuery({
-    queryKey: ['matches', statusFilter],
-    queryFn: () => api.matches({ status: statusFilter || undefined, limit: 100 }),
+    queryKey: ['matches', statusFilter, selectedDate],
+    queryFn: () => api.matches({ status: statusFilter || undefined, limit: 100, as_of: selectedDate }),
   })
   const buyersQ = useQuery({ queryKey: ['buyers'], queryFn: () => api.buyers() })
   const capQ = useQuery({ queryKey: ['buyers-capacity'], queryFn: api.buyersCapacity })
-  const geoQ = useQuery({ queryKey: ['match-villages-geo'], queryFn: () => api.villagesGeoJson() })
+  const geoQ = useQuery({
+    queryKey: ['match-villages-geo', selectedDate],
+    queryFn: () => api.villagesGeoJson({ as_of: selectedDate }),
+  })
 
   const invalidateAll = () => {
     setActionErr(null)
@@ -111,6 +120,7 @@ export default function MatchOperations() {
       {(matchesQ.error || actionErr) && (
         <ErrorBanner error={actionErr || matchesQ.error} onRetry={matchesQ.refetch} />
       )}
+      <PageGuideHelp pageKey="exchange" />
 
       {/* Summary & Status Filter */}
       <div className="glass-panel px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -119,11 +129,20 @@ export default function MatchOperations() {
             {t('exchange.totalMatches')}{' '}
             <strong className="text-[var(--accent-green-bright)] tabular-nums">{sum ? formatNumber(sum.total_matches) : '—'}</strong>
           </span>
-          <span className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] px-3 py-1.5 font-semibold">
+          <span className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subcard)] px-3 py-1.5 font-semibold inline-flex items-center gap-1.5">
             {t('exchange.matchedTonnes')}{' '}
             <strong className="text-[var(--accent-green-bright)] tabular-nums">
               {sum ? formatTonnes(sum.total_tonnes) : '—'} {t('common.estShort')}
             </strong>
+            <FormulaTooltip
+              title={t('formula.economicsTitle')}
+              formula={t('formula.economicsExpr')}
+              inputs={[
+                { label: 'Matches', value: sum ? formatNumber(sum.total_matches) : '—' },
+                { label: 'Tonnes', value: sum ? formatTonnes(sum.total_tonnes) : '—' },
+              ]}
+              sourceTag="Simulated logistics"
+            />
           </span>
         </div>
 
@@ -145,6 +164,19 @@ export default function MatchOperations() {
       </div>
 
       {/* Main 12-Col Grid */}
+      {(sum || matches.length > 0) && (
+        <VoiceSummaryPlayer
+          title={t('voice.matchesTitle')}
+          text={buildMatchesVoiceSummary({
+            sum,
+            matches,
+            selectedDate,
+            mode,
+            lang: i18n.language,
+          })}
+          selectedDate={selectedDate}
+        />
+      )}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
         {/* Left 7 cols: Match Cards */}
         <Card className="lg:col-span-7" title={t('exchange.activeMatchesTitle')}>

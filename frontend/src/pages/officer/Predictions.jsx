@@ -8,6 +8,7 @@ import { ConfidenceBadge, DataSourceBadge, StatusChip } from '../../components/u
 import { DataTable } from '../../components/ui/DataTable.jsx'
 import { EmptyState, ErrorBanner, Skeleton } from '../../components/ui/Feedback.jsx'
 import { api } from '../../lib/api.js'
+import { useDate } from '../../context/DateContext.jsx'
 import { formatDate, formatNumber, formatTonnes } from '../../lib/format.js'
 
 export default function Predictions() {
@@ -17,23 +18,25 @@ export default function Predictions() {
   const [confidence, setConfidence] = useState('')
   const [selectedId, setSelectedId] = useState(null)
   const [copied, setCopied] = useState(false)
+  const { selectedDate } = useDate()
 
   const listQ = useQuery({
-    queryKey: ['pred-villages', district, confidence, search],
+    queryKey: ['pred-villages', district, confidence, search, selectedDate],
     queryFn: () =>
       api.villages({
         district: district || undefined,
         confidence: confidence || undefined,
         search: search || undefined,
         limit: 50,
+        as_of: selectedDate,
       }),
   })
   const rows = listQ.data || []
   const activeId = selectedId || rows[0]?.village_id || null
 
   const forecastQ = useQuery({
-    queryKey: ['pred-forecast', activeId],
-    queryFn: () => api.forecast(activeId),
+    queryKey: ['pred-forecast', activeId, selectedDate],
+    queryFn: () => api.forecast(activeId, { as_of: selectedDate }),
     enabled: Boolean(activeId),
   })
 

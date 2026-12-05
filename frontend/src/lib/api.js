@@ -1,4 +1,5 @@
-export const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1'
+const _rawApiBase = (import.meta.env.VITE_API_BASE_URL || '/api/v1').trim()
+export const API_BASE = _rawApiBase.replace(/\/+$/, '') || '/api/v1'
 export const USE_MOCK_FILL = String(import.meta.env.VITE_USE_MOCK_FILL ?? 'false').toLowerCase() === 'true'
 export const SHOW_API_HINTS = String(import.meta.env.VITE_SHOW_API_HINTS ?? 'false').toLowerCase() === 'true'
 
@@ -183,16 +184,16 @@ export const api = {
     ),
 
   // Dashboard
-  dashboardSummary: () => request('/dashboard/summary'),
+  dashboardSummary: (params) => request(`/dashboard/summary${qs(params)}`),
   harvestTimeline: () => request('/dashboard/harvest-timeline'),
 
   // Villages & Intelligence
   villages: (params) => request(`/villages${qs(params)}`),
   villagesGeoJson: (params) => request(`/villages/geojson${qs(params)}`),
-  village: (id) => request(`/villages/${encodeURIComponent(id)}`),
+  village: (id, params) => request(`/villages/${encodeURIComponent(id)}${qs(params)}`),
   ndviSeries: (id) => request(`/villages/${encodeURIComponent(id)}/ndvi-series`),
   weatherSeries: (id) => request(`/villages/${encodeURIComponent(id)}/weather-series`),
-  forecast: (id) => request(`/villages/${encodeURIComponent(id)}/forecast`),
+  forecast: (id, params) => request(`/villages/${encodeURIComponent(id)}/forecast${qs(params)}`),
 
   // Decisions & What-If
   decision: (id) => request(`/villages/${encodeURIComponent(id)}/decision`),

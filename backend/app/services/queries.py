@@ -6,11 +6,13 @@ directly to Pydantic response_model serialisation.
 from __future__ import annotations
 
 import json
+from datetime import date
 from typing import Any, Optional
 
 from sqlalchemy import text
 
 from app.core.db import engine
+from app.services.observation_window import compute_dynamic_harvest_status, compute_observation_window
 
 
 def _parse_bbox(bbox: Optional[str]) -> Optional[tuple[float, float, float, float]]:
@@ -24,17 +26,40 @@ def _parse_bbox(bbox: Optional[str]) -> Optional[tuple[float, float, float, floa
 
 # ── Villages ──────────────────────────────────────────────────────────────
 
-def _village_row_to_dict(r: Any) -> dict[str, Any]:
+def _village_row_to_dict(
+    r: Any,
+    as_of: Optional[date] = None,
+    obs_window: Optional[dict[str, Any]] = None,
+) -> dict[str, Any]:
+    ref_date = as_of or date.today()
+    exp_date = r["harvest_expected"]
+    earl_date = r.get("harvest_earliest") if hasattr(r, "get") else r["harvest_earliest"]
+    lat_date = r.get("harvest_latest") if hasattr(r, "get") else r["harvest_latest"]
+
+    dyn_status, days_to_harvest, days_left_to_sow = compute_dynamic_harvest_status(
+        exp_date, earl_date, lat_date, ref_date
+    )
+    final_status = dyn_status if as_of is not None else (r["harvest_status"] or dyn_status)
+
+    ndvi_val = r["ndvi_mean"] if "ndvi_mean" in r and r["ndvi_mean"] is not None else None
+    ndvi_dt = r["ndvi_obs_date"] if "ndvi_obs_date" in r else None
+
     return {
         "village_id": r["village_id"],
         "village_name": r["village_name"],
         "district": r["district"],
         "centroid": {"type": "Point", "coordinates": [r["lon"], r["lat"]]},
         "paddy_area_ha": float(r["paddy_area_ha"] or 0.0),
-        "harvest_status": r["harvest_status"] or "GROWING",
-        "expected_harvest_date": r["harvest_expected"],
+        "harvest_status": final_status,
+        "expected_harvest_date": exp_date,
         "expected_straw_tonnes": float(r["straw_expected"]) if r["straw_expected"] is not None else None,
         "confidence": r["confidence_tag"],
+        "as_of": ref_date,
+        "days_to_harvest": days_to_harvest,
+        "days_left_to_sow": days_left_to_sow,
+        "ndvi_mean": float(ndvi_val) if ndvi_val is not None else None,
+        "ndvi_obs_date": ndvi_dt,
+        "observation_window": obs_window or compute_observation_window(ref_date),
     }
 
 
@@ -58,11 +83,21 @@ def list_villages(
     limit: int = 100,
     offset: int = 0,
     village_id: Optional[str] = None,
+    as_of: Optional[date] = None,
 ) -> list[dict[str, Any]]:
     box = _parse_bbox(bbox)
     sort_col = _VILLAGE_SORT_COLS.get(sort_by, "sub.village_id")
     direction = "DESC" if sort_dir.lower() == "desc" else "ASC"
     search_pat = f"%{search.strip()}%" if search and search.strip() else None
+    ref_date = as_of or date.today()
+    obs_window = compute_observation_window(ref_date)
+
+    # When as_of is provided, status is computed dynamically in Python; fetch all matching other filters
+    # before applying status filter + pagination so limit/offset remain exact.
+    status_upper = status.upper() if status else None
+    sql_status = None if as_of is not None else status_upper
+    sql_limit = 5000 if (as_of is not None and status_upper is not None) else limit
+    sql_offset = 0 if (as_of is not None and status_upper is not None) else offset
 
     sql = text(f"""
         SELECT * FROM (
@@ -70,10 +105,21 @@ def list_villages(
                    v.id AS village_id, v.name AS village_name, d.name AS district,
                    ST_X(v.centroid) AS lon, ST_Y(v.centroid) AS lat,
                    v.paddy_area_ha, f.harvest_status, f.harvest_expected,
-                   f.straw_expected, f.confidence_tag
+                   f.harvest_earliest, f.harvest_latest,
+                   f.straw_expected, f.confidence_tag,
+                   nd.ndvi_mean, nd.obs_date AS ndvi_obs_date
             FROM villages v
             JOIN districts d ON d.id = v.district_id
             LEFT JOIN forecasts f ON f.village_id = v.id
+            LEFT JOIN LATERAL (
+                SELECT n.ndvi_mean, n.obs_date
+                FROM ndvi_observations n
+                WHERE n.village_id = v.id
+                  AND n.ndvi_mean IS NOT NULL
+                  AND (CAST(:ndvi_cutoff AS date) IS NULL OR n.obs_date <= CAST(:ndvi_cutoff AS date))
+                ORDER BY n.obs_date DESC
+                LIMIT 1
+            ) nd ON TRUE
             WHERE (CAST(:vid      AS text) IS NULL OR v.id = CAST(:vid AS text))
               AND (CAST(:district AS text) IS NULL OR lower(d.name) = lower(CAST(:district AS text)))
               AND (CAST(:search   AS text) IS NULL OR v.name ILIKE CAST(:search AS text) OR v.id ILIKE CAST(:search AS text))
@@ -88,7 +134,7 @@ def list_villages(
     params = {
         "vid": village_id,
         "district": district,
-        "status": status.upper() if status else None,
+        "status": sql_status,
         "conf": confidence.upper() if confidence else None,
         "search": search_pat,
         "has_bbox": box is not None,
@@ -96,47 +142,84 @@ def list_villages(
         "miny": box[1] if box else 0.0,
         "maxx": box[2] if box else 0.0,
         "maxy": box[3] if box else 0.0,
-        "limit": limit,
-        "offset": offset,
+        "ndvi_cutoff": obs_window["window_end"] if as_of is not None else None,
+        "limit": sql_limit,
+        "offset": sql_offset,
     }
     with engine.connect() as conn:
         rows = conn.execute(sql, params).mappings().all()
-    return [_village_row_to_dict(r) for r in rows]
+
+    out = [_village_row_to_dict(r, as_of=as_of, obs_window=obs_window) for r in rows]
+    if as_of is not None and status_upper is not None:
+        out = [item for item in out if item["harvest_status"] == status_upper]
+        out = out[offset : offset + limit]
+    return out
 
 
-def get_village(village_id: str) -> Optional[dict[str, Any]]:
+def get_village(village_id: str, as_of: Optional[date] = None) -> Optional[dict[str, Any]]:
+    ref_date = as_of or date.today()
+    obs_window = compute_observation_window(ref_date)
     sql = text("""
         SELECT DISTINCT ON (v.id)
                v.id AS village_id, v.name AS village_name, d.name AS district,
                ST_X(v.centroid) AS lon, ST_Y(v.centroid) AS lat,
                v.paddy_area_ha, f.harvest_status, f.harvest_expected,
-               f.straw_expected, f.confidence_tag
+               f.harvest_earliest, f.harvest_latest,
+               f.straw_expected, f.confidence_tag,
+               nd.ndvi_mean, nd.obs_date AS ndvi_obs_date
         FROM villages v
         JOIN districts d ON d.id = v.district_id
         LEFT JOIN forecasts f ON f.village_id = v.id
+        LEFT JOIN LATERAL (
+            SELECT n.ndvi_mean, n.obs_date
+            FROM ndvi_observations n
+            WHERE n.village_id = v.id
+              AND n.ndvi_mean IS NOT NULL
+              AND (CAST(:ndvi_cutoff AS date) IS NULL OR n.obs_date <= CAST(:ndvi_cutoff AS date))
+            ORDER BY n.obs_date DESC
+            LIMIT 1
+        ) nd ON TRUE
         WHERE v.id = :vid
         ORDER BY v.id, f.generated_at DESC, f.id DESC NULLS LAST
     """)
     with engine.connect() as conn:
-        r = conn.execute(sql, {"vid": village_id}).mappings().first()
-    return _village_row_to_dict(r) if r else None
+        r = conn.execute(
+            sql,
+            {"vid": village_id, "ndvi_cutoff": obs_window["window_end"] if as_of is not None else None},
+        ).mappings().first()
+    return _village_row_to_dict(r, as_of=as_of, obs_window=obs_window) if r else None
 
 
 def get_villages_geojson(
     district: Optional[str] = None,
     bbox: Optional[str] = None,
     village_id: Optional[str] = None,
+    as_of: Optional[date] = None,
 ) -> dict[str, Any]:
     box = _parse_bbox(bbox)
+    ref_date = as_of or date.today()
+    obs_window = compute_observation_window(ref_date)
+
     sql = text("""
         SELECT DISTINCT ON (v.id)
                v.id AS village_id, v.name AS village_name, d.name AS district,
                v.paddy_area_ha,
                ST_AsGeoJSON(ST_SimplifyPreserveTopology(v.geom, 0.0005)) AS geom_json,
-               f.harvest_status, f.harvest_expected, f.straw_expected, f.confidence_tag
+               f.harvest_status, f.harvest_expected, f.harvest_earliest, f.harvest_latest,
+               f.straw_expected, f.confidence_tag,
+               nd.ndvi_mean, nd.obs_date AS ndvi_obs_date
         FROM villages v
         JOIN districts d ON d.id = v.district_id
         LEFT JOIN forecasts f ON f.village_id = v.id
+        LEFT JOIN LATERAL (
+            SELECT n.ndvi_mean, n.obs_date
+            FROM ndvi_observations n
+            WHERE n.village_id = v.id
+              AND n.ndvi_mean IS NOT NULL
+              AND (CAST(:ndvi_cutoff AS date) IS NULL OR n.obs_date <= CAST(:ndvi_cutoff AS date))
+            ORDER BY n.obs_date DESC
+            LIMIT 1
+        ) nd ON TRUE
         WHERE (CAST(:vid      AS text) IS NULL OR v.id = CAST(:vid AS text))
           AND (CAST(:district AS text) IS NULL OR lower(d.name) = lower(CAST(:district AS text)))
           AND (:has_bbox IS FALSE OR ST_Intersects(v.geom, ST_MakeEnvelope(:minx, :miny, :maxx, :maxy, 4326)))
@@ -150,6 +233,7 @@ def get_villages_geojson(
         "miny": box[1] if box else 0.0,
         "maxx": box[2] if box else 0.0,
         "maxy": box[3] if box else 0.0,
+        "ndvi_cutoff": obs_window["window_end"] if as_of is not None else None,
     }
     with engine.connect() as conn:
         rows = conn.execute(sql, params).mappings().all()
@@ -157,6 +241,10 @@ def get_villages_geojson(
     features = []
     for r in rows:
         geom = json.loads(r["geom_json"]) if r["geom_json"] else None
+        dyn_status, days_to_harvest, days_left_to_sow = compute_dynamic_harvest_status(
+            r["harvest_expected"], r["harvest_earliest"], r["harvest_latest"], ref_date
+        )
+        final_status = dyn_status if as_of is not None else (r["harvest_status"] or dyn_status)
         features.append({
             "type": "Feature",
             "geometry": geom,
@@ -165,13 +253,22 @@ def get_villages_geojson(
                 "village_name": r["village_name"],
                 "district": r["district"],
                 "paddy_area_ha": float(r["paddy_area_ha"] or 0.0),
-                "harvest_status": r["harvest_status"] or "GROWING",
+                "harvest_status": final_status,
                 "expected_harvest_date": str(r["harvest_expected"]) if r["harvest_expected"] else None,
                 "expected_straw_tonnes": float(r["straw_expected"]) if r["straw_expected"] is not None else None,
                 "confidence": r["confidence_tag"],
+                "days_to_harvest": days_to_harvest,
+                "days_left_to_sow": days_left_to_sow,
+                "ndvi_mean": float(r["ndvi_mean"]) if r["ndvi_mean"] is not None else None,
+                "ndvi_obs_date": str(r["ndvi_obs_date"]) if r["ndvi_obs_date"] else None,
             },
         })
-    return {"type": "FeatureCollection", "features": features}
+    return {
+        "type": "FeatureCollection",
+        "features": features,
+        "as_of": ref_date,
+        "observation_window": obs_window,
+    }
 
 
 def get_ndvi_series(village_id: str) -> list[dict[str, Any]]:
@@ -217,7 +314,10 @@ def get_weather_series(village_id: str) -> list[dict[str, Any]]:
 
 # ── Forecasts ─────────────────────────────────────────────────────────────
 
-def get_forecast(village_id: str) -> Optional[dict[str, Any]]:
+def get_forecast(village_id: str, as_of: Optional[date] = None) -> Optional[dict[str, Any]]:
+    ref_date = as_of or date.today()
+    obs_window = compute_observation_window(ref_date)
+
     sql = text("""
         SELECT f.*, v.name AS village_name, d.name AS district
         FROM forecasts f
@@ -229,11 +329,43 @@ def get_forecast(village_id: str) -> Optional[dict[str, Any]]:
     """)
     with engine.connect() as conn:
         r = conn.execute(sql, {"vid": village_id}).mappings().first()
-    if r is None:
-        return None
+        if r is None:
+            return None
+
+        ndvi_row = conn.execute(
+            text("""
+                SELECT obs_date, ndvi_mean, ndvi_median, quality_flag
+                FROM ndvi_observations
+                WHERE village_id = :vid
+                  AND ndvi_mean IS NOT NULL
+                  AND obs_date <= :cutoff
+                ORDER BY obs_date DESC
+                LIMIT 1
+            """),
+            {"vid": village_id, "cutoff": obs_window["window_end"]},
+        ).mappings().first()
+
+        weather_row = conn.execute(
+            text("""
+                SELECT obs_date, rain_mm, temp_max_c, temp_min_c, source
+                FROM weather_observations
+                WHERE village_id = :vid
+                  AND obs_date <= :as_of
+                ORDER BY obs_date DESC
+                LIMIT 1
+            """),
+            {"vid": village_id, "as_of": ref_date},
+        ).mappings().first()
+
     reasons = r["reasons"]
     if isinstance(reasons, str):
         reasons = json.loads(reasons)
+
+    dyn_status, days_to_harvest, days_left_to_sow = compute_dynamic_harvest_status(
+        r["harvest_expected"], r["harvest_earliest"], r["harvest_latest"], ref_date
+    )
+    final_status = dyn_status if as_of is not None else (r.get("harvest_status") or dyn_status)
+
     return {
         "village_id": r["village_id"],
         "village_name": r["village_name"],
@@ -254,6 +386,24 @@ def get_forecast(village_id: str) -> Optional[dict[str, Any]]:
         "model_version": r["model_version"],
         "data_source": r.get("data_source", "model"),
         "generated_at": r["generated_at"],
+        "as_of": ref_date,
+        "harvest_status": final_status,
+        "days_to_harvest": days_to_harvest,
+        "days_left_to_sow": days_left_to_sow,
+        "active_ndvi": {
+            "obs_date": str(ndvi_row["obs_date"]),
+            "ndvi_mean": float(ndvi_row["ndvi_mean"]) if ndvi_row["ndvi_mean"] is not None else None,
+            "ndvi_median": float(ndvi_row["ndvi_median"]) if ndvi_row["ndvi_median"] is not None else None,
+            "quality_flag": ndvi_row["quality_flag"],
+        } if ndvi_row else None,
+        "daily_weather": {
+            "obs_date": str(weather_row["obs_date"]),
+            "rain_mm": float(weather_row["rain_mm"]) if weather_row["rain_mm"] is not None else None,
+            "temp_max_c": float(weather_row["temp_max_c"]) if weather_row["temp_max_c"] is not None else None,
+            "temp_min_c": float(weather_row["temp_min_c"]) if weather_row["temp_min_c"] is not None else None,
+            "source": weather_row["source"],
+        } if weather_row else None,
+        "observation_window": obs_window,
     }
 
 
@@ -296,6 +446,7 @@ def list_matches(
     match_id: Optional[str] = None,
     limit: int = 100,
     offset: int = 0,
+    as_of: Optional[date] = None,
 ) -> list[dict[str, Any]]:
     sql = text("""
         SELECT m.match_id, m.village_id, m.status, m.fulfilment_stage,
@@ -312,6 +463,7 @@ def list_matches(
           AND (CAST(:vid      AS text) IS NULL OR m.village_id = CAST(:vid      AS text))
           AND (CAST(:bid      AS text) IS NULL OR m.buyer_id   = CAST(:bid      AS text))
           AND (CAST(:mid      AS text) IS NULL OR m.match_id   = CAST(:mid      AS text))
+          AND (CAST(:as_of    AS date) IS NULL OR COALESCE(m.pickup_date, m.created_at::date) <= CAST(:as_of AS date))
         ORDER BY m.created_at DESC, m.match_id
         LIMIT :limit OFFSET :offset
     """)
@@ -319,6 +471,7 @@ def list_matches(
         rows = conn.execute(sql, {
             "status": status, "vid": village_id,
             "bid": buyer_id, "mid": match_id,
+            "as_of": as_of,
             "limit": limit, "offset": offset,
         }).mappings().all()
     return [
@@ -415,15 +568,22 @@ def list_burn_events(
     review_status: Optional[str] = None,
     limit: int = 100,
     offset: int = 0,
+    as_of: Optional[date] = None,
 ) -> list[dict[str, Any]]:
+    ref_date = as_of or date.today()
+    obs_window = compute_observation_window(ref_date)
+    w_start = obs_window["window_start"]
+    w_end = obs_window["window_end"]
+
     sql = text("""
         SELECT event_id, village_id, ST_X(geom) AS lon, ST_Y(geom) AS lat,
                detected_on, confidence_tag, evidence, source, data_source,
                review_status, reviewed_by, reviewed_at, review_notes
         FROM burn_events
-        WHERE (CAST(:vid  AS text) IS NULL OR village_id     = CAST(:vid  AS text))
-          AND (CAST(:conf AS text) IS NULL OR confidence_tag = CAST(:conf AS text))
-          AND (CAST(:rst  AS text) IS NULL OR review_status  = CAST(:rst  AS text))
+        WHERE (CAST(:vid   AS text) IS NULL OR village_id     = CAST(:vid  AS text))
+          AND (CAST(:conf  AS text) IS NULL OR confidence_tag = CAST(:conf AS text))
+          AND (CAST(:rst   AS text) IS NULL OR review_status  = CAST(:rst  AS text))
+          AND (CAST(:as_of AS date) IS NULL OR detected_on   <= CAST(:as_of AS date))
         ORDER BY detected_on DESC, event_id
         LIMIT :limit OFFSET :offset
     """)
@@ -432,6 +592,7 @@ def list_burn_events(
             "vid": village_id,
             "conf": confidence,
             "rst": review_status,
+            "as_of": as_of,
             "limit": limit,
             "offset": offset,
         }).mappings().all()
@@ -449,30 +610,55 @@ def list_burn_events(
             "reviewed_by": r.get("reviewed_by"),
             "reviewed_at": r.get("reviewed_at"),
             "review_notes": r.get("review_notes"),
+            "in_active_window": bool(r["detected_on"] is not None and w_start <= r["detected_on"] <= w_end),
         }
         for r in rows
     ]
 
 
-def get_burn_summary(village_id: Optional[str] = None) -> dict[str, Any]:
+def get_burn_summary(village_id: Optional[str] = None, as_of: Optional[date] = None) -> dict[str, Any]:
+    ref_date = as_of or date.today()
+    obs_window = compute_observation_window(ref_date)
+    w_start = obs_window["window_start"]
+    w_end = obs_window["window_end"]
+
     sql = text("""
-        SELECT confidence_tag, review_status, COUNT(*) AS cnt
+        SELECT confidence_tag, review_status,
+               COUNT(*) AS cnt,
+               COUNT(*) FILTER (WHERE detected_on >= :w_start AND detected_on <= :w_end) AS active_cnt,
+               COUNT(*) FILTER (WHERE detected_on < :w_start) AS earlier_cnt
         FROM burn_events
-        WHERE (CAST(:vid AS text) IS NULL OR village_id = CAST(:vid AS text))
+        WHERE (CAST(:vid   AS text) IS NULL OR village_id  = CAST(:vid   AS text))
+          AND (CAST(:as_of AS date) IS NULL OR detected_on <= CAST(:as_of AS date))
         GROUP BY confidence_tag, review_status
     """)
     with engine.connect() as conn:
-        rows = conn.execute(sql, {"vid": village_id}).mappings().all()
+        rows = conn.execute(
+            sql,
+            {"vid": village_id, "as_of": as_of, "w_start": w_start, "w_end": w_end},
+        ).mappings().all()
     by_conf: dict[str, int] = {}
     by_rev: dict[str, int] = {}
     total = 0
+    active_window_events = 0
+    earlier_season_events = 0
     for r in rows:
         cnt = int(r["cnt"])
         total += cnt
+        active_window_events += int(r["active_cnt"])
+        earlier_season_events += int(r["earlier_cnt"])
         by_conf[r["confidence_tag"]] = by_conf.get(r["confidence_tag"], 0) + cnt
         rs = r["review_status"] or "pending"
         by_rev[rs] = by_rev.get(rs, 0) + cnt
-    return {"total_events": total, "by_confidence": by_conf, "by_review_status": by_rev}
+    return {
+        "total_events": total,
+        "by_confidence": by_conf,
+        "by_review_status": by_rev,
+        "as_of": ref_date,
+        "active_window_events": active_window_events,
+        "earlier_season_events": earlier_season_events,
+        "observation_window": obs_window,
+    }
 
 
 # ── Dashboard ─────────────────────────────────────────────────────────────
@@ -481,9 +667,12 @@ def get_dashboard_summary(
     role: str,
     village_id: Optional[str] = None,
     buyer_id: Optional[str] = None,
+    as_of: Optional[date] = None,
 ) -> dict[str, Any]:
     vid_filter = village_id if role == "farmer" else None
     bid_filter = buyer_id if role == "buyer" else None
+    ref_date = as_of or date.today()
+    obs_window = compute_observation_window(ref_date)
 
     with engine.connect() as conn:
         v_count = conn.execute(
@@ -510,10 +699,11 @@ def get_dashboard_summary(
             text("""
                 SELECT COALESCE(SUM(tonnes), 0) FROM matches
                 WHERE status != 'CANCELLED'
-                  AND (CAST(:vid AS text) IS NULL OR village_id = CAST(:vid AS text))
-                  AND (CAST(:bid AS text) IS NULL OR buyer_id   = CAST(:bid AS text))
+                  AND (CAST(:vid   AS text) IS NULL OR village_id = CAST(:vid   AS text))
+                  AND (CAST(:bid   AS text) IS NULL OR buyer_id   = CAST(:bid   AS text))
+                  AND (CAST(:as_of AS date) IS NULL OR COALESCE(pickup_date, created_at::date) <= CAST(:as_of AS date))
             """),
-            {"vid": vid_filter, "bid": bid_filter},
+            {"vid": vid_filter, "bid": bid_filter, "as_of": as_of},
         ).scalar_one()
 
         burn_stats = conn.execute(
@@ -522,9 +712,10 @@ def get_dashboard_summary(
                     COUNT(DISTINCT CASE WHEN confidence_tag = 'HIGH' THEN village_id END) AS high_risk,
                     COUNT(DISTINCT village_id) AS any_burn
                 FROM burn_events
-                WHERE (CAST(:vid AS text) IS NULL OR village_id = CAST(:vid AS text))
+                WHERE (CAST(:vid   AS text) IS NULL OR village_id  = CAST(:vid   AS text))
+                  AND (CAST(:as_of AS date) IS NULL OR detected_on <= CAST(:as_of AS date))
             """),
-            {"vid": vid_filter},
+            {"vid": vid_filter, "as_of": as_of},
         ).mappings().first()
 
     v_cnt = int(v_count)
@@ -539,6 +730,8 @@ def get_dashboard_summary(
         "burn_free_share": burn_free_share,
         "high_risk_count": high_risk,
         "role_scope": role,
+        "as_of": ref_date,
+        "observation_window": obs_window,
         "data_provenance_note": (
             "Forecasts and burn events are satellite-based estimates (no Punjab ground-truth labels); "
             "matches and buyer capacities use simulated logistics data."

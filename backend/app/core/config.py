@@ -15,6 +15,9 @@ _KNOWN_INSECURE_SECRETS = {
 
 
 class Settings(BaseSettings):
+    # ── Runtime Environment ──────────────────────────────────────────────────
+    ENVIRONMENT: str = "development"            # development | production
+
     # ── Database ────────────────────────────────────────────────────────────
     DATABASE_URL: str = "postgresql://rc:rc_pass@localhost:5432/residue"
 
@@ -24,6 +27,7 @@ class Settings(BaseSettings):
     # ── Auth ─────────────────────────────────────────────────────────────────
     # Must be set via environment / .env (min 32 chars in production).
     SECRET_KEY: str = ""
+    JWT_SECRET_KEY: str = ""                    # optional alias for SECRET_KEY
     JWT_ALGORITHM: str = "HS256"
     JWT_ISSUER: str = "sunehri-api"
     JWT_AUDIENCE: str = "sunehri-clients"
@@ -46,7 +50,8 @@ class Settings(BaseSettings):
 
     # ── CORS ─────────────────────────────────────────────────────────────────
     # Comma-separated list; tighten before production.
-    CORS_ORIGINS: str = "*"
+    ALLOWED_ORIGINS: str = ""
+    CORS_ORIGINS: str = "http://localhost:5173"
 
     # ── Scheduler ────────────────────────────────────────────────────────────
     # Standard 5-field cron for Celery beat harvest refresh task.
@@ -67,25 +72,41 @@ class Settings(BaseSettings):
 
 settings = Settings()
 
+# Support JWT_SECRET_KEY alias and ALLOWED_ORIGINS alias cleanly
+if not settings.SECRET_KEY and settings.JWT_SECRET_KEY:
+    settings.SECRET_KEY = settings.JWT_SECRET_KEY
+
+if settings.ALLOWED_ORIGINS.strip():
+    settings.CORS_ORIGINS = settings.ALLOWED_ORIGINS.strip()
+
+
+def is_production() -> bool:
+    return (settings.ENVIRONMENT or "").strip().lower() == "production"
+
+
+def get_allowed_origins() -> list[str]:
+    raw = settings.ALLOWED_ORIGINS.strip() or settings.CORS_ORIGINS or "http://localhost:5173"
+    return [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
+
 
 def validate_security_config() -> None:
     """
-    Fail closed if SECRET_KEY is missing, a known placeholder, or too short,
-    or if CORS_ORIGINS is empty or wildcard ('*') outside DEMO_MODE.
+    Fail closed if SECRET_KEY / JWT_SECRET_KEY is missing, a known placeholder, or too short,
+    or if ALLOWED_ORIGINS / CORS_ORIGINS is empty or wildcard ('*') in production / non-demo mode.
     Called during application startup and token operations.
     """
-    key = (settings.SECRET_KEY or "").strip()
+    key = (settings.SECRET_KEY or settings.JWT_SECRET_KEY or "").strip()
     if not key or key in _KNOWN_INSECURE_SECRETS:
         raise RuntimeError(
-            "Unsafe SECRET_KEY configuration: set a strong random SECRET_KEY (>= 32 chars) in environment/.env."
+            "Unsafe SECRET_KEY / JWT_SECRET_KEY configuration: set a strong random secret (>= 32 chars) in environment/.env."
         )
     if len(key) < 32:
         raise RuntimeError(
-            "Unsafe SECRET_KEY configuration: SECRET_KEY must be at least 32 characters."
+            "Unsafe SECRET_KEY / JWT_SECRET_KEY configuration: secret must be at least 32 characters."
         )
-    if not settings.DEMO_MODE:
-        origins = [o.strip() for o in (settings.CORS_ORIGINS or "").split(",") if o.strip()]
+    if is_production() or not settings.DEMO_MODE:
+        origins = get_allowed_origins()
         if not origins or "*" in origins:
             raise RuntimeError(
-                "Unsafe CORS_ORIGINS configuration: explicit allowed origins are required when DEMO_MODE=false (wildcard '*' is forbidden)."
+                "Unsafe ALLOWED_ORIGINS / CORS_ORIGINS configuration: explicit allowed origins are required in production (wildcard '*' is forbidden)."
             )

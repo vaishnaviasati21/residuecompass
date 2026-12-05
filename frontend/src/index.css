@@ -5,21 +5,21 @@
 @theme {
   --font-sans: 'Inter', 'Noto Sans Devanagari', 'Noto Sans Gurmukhi', system-ui, -apple-system, sans-serif;
 
-  /* Sunehri Dark Forest Tokens */
-  --color-dark-bg: #0B1411;
-  --color-dark-rail: #0D1813;
-  --color-dark-panel: #101C17;
-  --color-dark-panel-2: #14241D;
-  --color-dark-border: #1F3A2D;
-  --color-dark-text: #E6F2EA;
-  --color-dark-muted: #8FA699;
-  --color-dark-green: #22C55E;
-  --color-primary: #1F7A4A;
-  --color-primary-hover: #18623B;
-  --color-amber: #F5B301;
-  --color-red: #EF4444;
-  --color-orange: #FF8A1F;
-  --color-blue: #38BDF8;
+  /* Sunehri Parchment & Harvest Tokens */
+  --color-dark-bg: #EAE2D5;
+  --color-dark-rail: #18110A;
+  --color-dark-panel: #F5F0E6;
+  --color-dark-panel-2: #EDE5D5;
+  --color-dark-border: #DFD6C2;
+  --color-dark-text: #2A1A0C;
+  --color-dark-muted: #6E5840;
+  --color-dark-green: #1C4429;
+  --color-primary: #1E4229;
+  --color-primary-hover: #15311E;
+  --color-amber: #D49A50;
+  --color-red: #9E3424;
+  --color-orange: #C68A4C;
+  --color-blue: #2F5C6E;
 }
 
 @layer base {
@@ -27,8 +27,8 @@
     min-height: 100%;
     margin: 0;
     font-family: var(--font-sans);
-    background-color: #0B1411;
-    color: #E6F2EA;
+    background-color: #EAE2D5;
+    color: #2A1A0C;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -49,7 +49,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid #22C55E;
+    outline: 2px solid #1C4429;
     outline-offset: 2px;
   }
 }
@@ -58,11 +58,317 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 1. Global Distressed Parchment Page Background */
+.sunehri-shell-root {
+  background-color: #EAE2D5 !important;
+  background-image:
+    radial-gradient(ellipse at top, rgba(255, 235, 180, 0.35) 0%, rgba(234, 226, 213, 0) 55%),
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E") !important;
+  color: #2A1A0C !important;
+}
+
+/* Warm Cream-Ivory Cards */
 .glass-panel {
-  background: linear-gradient(180deg, rgba(20, 36, 29, 0.88) 0%, rgba(16, 28, 23, 0.94) 100%);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(34, 197, 94, 0.16);
-  border-radius: 14px;
+  background: #F5F0E6 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid #DFD6C2 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 4px 12px rgba(90, 70, 50, 0.08) !important;
+  color: #2A1A0C !important;
+}
+
+.glass-panel h2,
+.glass-panel summary {
+  color: #3D2612 !important;
+}
+
+.sunehri-shell-root .text-white:not(.bg-\[\#1C4E2C\]):not(.bg-\[\#1E4229\]):not(.bg-\[\#1E6B43\]):not(.bg-\[\#163D27\]):not(.bg-\[\#163826\]):not(.bg-\[\#1B3B28\]):not(.bg-\[\#1F7A4A\]):not(.bg-\[\#12301F\]):not(.sunehri-keep-white) {
+  color: #2A1A0C !important;
+}
+
+/* Preserve crisp white inside any dark-green parent container or modal */
+.sunehri-shell-root [class*="bg-[#12301F]"] .text-white,
+.sunehri-shell-root [class*="bg-[#163826]"] .text-white,
+.sunehri-shell-root [class*="bg-[#163D27]"] .text-white,
+.sunehri-shell-root [class*="bg-[#1B3B28]"] .text-white,
+.sunehri-shell-root [class*="bg-[#1E4229]"] .text-white,
+.sunehri-shell-root [class*="bg-[#1E6B43]"] .text-white,
+.sunehri-shell-root [class*="bg-[#1F7A4A]"] .text-white,
+.sunehri-shell-root [class*="bg-[#1C4E2C]"] .text-white,
+.sunehri-shell-root .sunehri-date-pill,
+.sunehri-shell-root .sunehri-date-pill button,
+.sunehri-shell-root .sunehri-date-pill span {
+  color: #FFFFFF !important;
+}
+
+/* ── Global Contrast Fix 1: ALL dark-green surfaces enforce crisp white / mint-cream text ── */
+.sunehri-shell-root [class*="bg-[#12301F]"],
+.sunehri-shell-root [class*="bg-[#163826]"],
+.sunehri-shell-root [class*="bg-[#163D27]"],
+.sunehri-shell-root [class*="bg-[#1B3B28]"],
+.sunehri-shell-root [class*="bg-[#1E3A24]"],
+.sunehri-shell-root [class*="bg-[#1E4229]"],
+.sunehri-shell-root [class*="bg-[#1E6B43]"],
+.sunehri-shell-root [class*="bg-[#1F7A4A]"],
+.sunehri-shell-root [class*="bg-[#1C4E2C]"],
+.sunehri-shell-root [class*="bg-[var(--accent-green)]"],
+.sunehri-shell-root [class*="bg-emerald-7"],
+.sunehri-shell-root [class*="bg-emerald-8"],
+.sunehri-shell-root [class*="bg-emerald-9"],
+.sunehri-shell-root [class*="bg-green-7"],
+.sunehri-shell-root [class*="bg-green-8"],
+.sunehri-shell-root [class*="bg-green-9"] {
+  color: #FFFFFF !important;
+}
+
+.sunehri-shell-root [class*="bg-[#163D27]"] .text-\[\#4ADE80\],
+.sunehri-shell-root [class*="bg-[#163D27]"] .text-\[\#86EFAC\],
+.sunehri-shell-root [class*="bg-[#163D27]"] .text-\[var\(--accent-green-bright\)\],
+.sunehri-shell-root [class*="bg-[#101C17]"] .text-\[\#4ADE80\] {
+  color: #A7F3D0 !important;
+}
+
+.sunehri-shell-root [class*="bg-[#163D27]"] .text-\[var\(--text-muted\)\],
+.sunehri-shell-root [class*="bg-[#12301F]"] .text-\[var\(--text-muted\)\],
+.sunehri-shell-root [class*="bg-[#1E6B43]"] .text-\[var\(--text-muted\)\] {
+  color: #D1E7DD !important;
+}
+
+/* ── Global Contrast Fix 2: Positive/net green text on light surfaces uses deep forest green #15803D ── */
+.sunehri-shell-root .glass-panel .text-\[\#4ADE80\],
+.sunehri-shell-root .glass-panel .text-\[\#22C55E\],
+.sunehri-shell-root .glass-panel .text-emerald-300,
+.sunehri-shell-root .glass-panel .text-emerald-400,
+.sunehri-shell-root .glass-panel .text-green-400,
+.sunehri-shell-root .glass-panel .text-\[var\(--accent-green-bright\)\] {
+  color: #15803D !important;
+}
+
+/* Preserve bright green inside dark-surface badges/panels nested in glass-panel */
+.sunehri-shell-root .glass-panel [class*="bg-[#163D27]"] .text-\[\#4ADE80\],
+.sunehri-shell-root .glass-panel [class*="bg-[#101C17]"] .text-\[\#4ADE80\],
+.sunehri-shell-root .glass-panel [class*="bg-[#0B1411]"] .text-\[\#4ADE80\],
+.sunehri-shell-root .glass-panel .sunehri-map-box .text-\[\#22C55E\] {
+  color: #86EFAC !important;
+}
+
+/* ── Global Contrast Fix 3: Gold/amber text on light surfaces uses rich dark harvest amber #92400E / #B45309 ── */
+.sunehri-shell-root .glass-panel .text-\[\#F5B301\],
+.sunehri-shell-root .glass-panel .text-\[\#FCD34D\],
+.sunehri-shell-root .glass-panel .text-amber-300,
+.sunehri-shell-root .glass-panel .text-yellow-300,
+.sunehri-shell-root .glass-panel .text-\[var\(--accent-amber\)\] {
+  color: #92400E !important;
+}
+
+/* Preserve bright gold inside dark amber/brown surfaces */
+.sunehri-shell-root [class*="bg-[#3A2510]"],
+.sunehri-shell-root [class*="bg-[#3A2210]"],
+.sunehri-shell-root [class*="bg-[#2A200B]"] {
+  color: #FDE68A !important;
+}
+
+.sunehri-shell-root [class*="bg-[#3A2510]"] .text-\[\#F5B301\],
+.sunehri-shell-root [class*="bg-[#3A2510]"] .text-\[var\(--accent-amber\)\],
+.sunehri-shell-root [class*="bg-[#2A200B]"] .text-\[\#F5B301\],
+.sunehri-shell-root .sunehri-map-box .text-\[\#F5B301\] {
+  color: #FCD34D !important;
+}
+
+/* Selected village list card high-contrast overrides */
+.sunehri-shell-root .village-card-selected {
+  background-color: #12301F !important;
+  border-color: #1E4D33 !important;
+  border-left: 4px solid #D99A00 !important;
+  color: #FFFFFF !important;
+}
+
+.sunehri-shell-root .village-card-selected .text-\[\#FFFFFF\] {
+  color: #FFFFFF !important;
+}
+
+.sunehri-shell-root .village-card-selected .text-\[\#CDE3D4\] {
+  color: #CDE3D4 !important;
+}
+
+.sunehri-shell-root .village-card-selected .text-\[\#F5C84C\] {
+  color: #F5C84C !important;
+}
+
+.sunehri-shell-root .village-card-selected span.rounded-full {
+  border-color: rgba(255, 255, 255, 0.32) !important;
+}
+
+/* 2. Sidebar with Dark Brown-to-Black & Golden Paddy Panicles */
+.sunehri-sidebar {
+  background:
+    linear-gradient(180deg, rgba(24, 17, 10, 0.96) 0%, rgba(26, 19, 11, 0.72) 45%, rgba(15, 11, 6, 0.88) 100%),
+    url('/sidebar-paddy.jpg') center bottom / cover no-repeat !important;
+  border-right: 1px solid #33200D !important;
+}
+
+.sunehri-sidebar a {
+  color: #D9CCB4 !important;
+}
+
+.sunehri-sidebar a:hover {
+  background: rgba(214, 178, 106, 0.12) !important;
+  color: #D6B26A !important;
+}
+
+.sunehri-sidebar a[aria-current="page"] {
+  background: rgba(214, 178, 106, 0.16) !important;
+  border: 1px solid rgba(214, 178, 106, 0.45) !important;
+  box-shadow: 0 0 18px rgba(214, 178, 106, 0.2) !important;
+  color: #D6B26A !important;
+}
+
+.sunehri-sidebar a[aria-current="page"] span {
+  color: #F5E6C4 !important;
+}
+
+.sunehri-sidebar a[aria-current="page"] > span > span:first-child {
+  background: #D6B26A !important;
+  color: #18110A !important;
+}
+
+.sunehri-sidebar .text-\[var\(--accent-green-bright\)\] {
+  color: #D6B26A !important;
+}
+
+.sunehri-sidebar .text-\[var\(--text-muted\)\],
+.sunehri-sidebar p {
+  color: rgba(217, 204, 180, 0.78) !important;
+}
+
+/* 3. Metric / KPI Cards */
+.sunehri-shell-root .glass-panel .text-\[26px\],
+.sunehri-shell-root .glass-panel .text-\[28px\] {
+  color: #2A1A0C !important;
+}
+
+/* Dynamic KPI Icon Circles */
+.sunehri-shell-root [class*="bg-[#163D27]"] {
+  background-color: #163826 !important;
+  color: #FFFFFF !important;
+  border-color: #1C4E2C !important;
+}
+
+.sunehri-shell-root [class*="bg-[#3A2510]"] {
+  background-color: #FEF3C7 !important;
+  color: #78350F !important;
+  border-color: #D99A00 !important;
+}
+
+.sunehri-shell-root [class*="bg-[#122D3D]"] {
+  background-color: #E0F2FE !important;
+  color: #0F172A !important;
+  border-color: #7DD3FC !important;
+}
+
+.sunehri-shell-root [class*="bg-[#3A1616]"] {
+  background-color: #FEE2E2 !important;
+  color: #7F1D1D !important;
+  border-color: #FCA5A5 !important;
+}
+
+/* 4. Top Header Golden-Hour Radial Flare & Translucent Capsules */
+.sunehri-topbar {
+  background: radial-gradient(ellipse at top, rgba(255, 235, 180, 0.45) 0%, rgba(234, 226, 213, 0) 80%) !important;
+  border-bottom: 1px solid #DFD6C2 !important;
+}
+
+.sunehri-topbar > img[aria-hidden="true"],
+.sunehri-topbar > div[aria-hidden="true"] {
+  display: none !important;
+}
+
+.sunehri-topbar span.rounded-full:not(.sunehri-live-pill):not(.sunehri-live-dot):not(.sunehri-avatar-circle),
+.sunehri-topbar select.rounded-full,
+.sunehri-topbar input.rounded-full,
+.sunehri-topbar button.rounded-full {
+  background-color: rgba(245, 240, 230, 0.88) !important;
+  border-color: #D5C7AC !important;
+  color: #12301F !important;
+  backdrop-filter: blur(6px);
+}
+
+.sunehri-topbar .sunehri-live-pill {
+  background-color: #12301F !important;
+  border-color: #1F4D33 !important;
+  color: #FFFFFF !important;
+}
+
+.sunehri-topbar .sunehri-live-pill > span:last-child {
+  color: #FFFFFF !important;
+}
+
+.sunehri-topbar .sunehri-live-dot {
+  background-color: #22C55E !important;
+}
+
+.sunehri-topbar .sunehri-avatar-circle {
+  background-color: #12301F !important;
+  color: #FFFFFF !important;
+}
+
+.sunehri-topbar [role="menu"] {
+  background-color: #F5F0E6 !important;
+  border-color: #DFD6C2 !important;
+  color: #2A1A0C !important;
+}
+
+/* 5. Map Container Dark Border */
+.sunehri-map-box {
+  border: 2px solid #33200D !important;
+  background-color: #14291B !important;
+  border-radius: 12px !important;
+}
+
+/* 6. Tables & Interactive Action Buttons */
+.sunehri-shell-root [role="region"] {
+  background-color: transparent !important;
+  border: 1px solid #DFD6C2 !important;
+  border-radius: 12px !important;
+}
+
+.sunehri-shell-root table thead {
+  background-color: #EDE5D5 !important;
+  color: #3D2612 !important;
+}
+
+.sunehri-shell-root table thead th {
+  border-bottom: 1px solid #DFD6C2 !important;
+}
+
+.sunehri-shell-root table tbody {
+  background-color: transparent !important;
+}
+
+.sunehri-shell-root table tbody tr {
+  background-color: transparent !important;
+}
+
+.sunehri-shell-root table tbody tr:hover {
+  background-color: rgba(212, 154, 80, 0.12) !important;
+}
+
+.sunehri-shell-root table tbody td {
+  border-bottom: 1px solid #DFD6C2 !important;
+  color: #2A1A0C !important;
+}
+
+/* Primary & Action Buttons inside Dashboard */
+.sunehri-shell-root main button[class*="bg-[#1F7A4A]"],
+.sunehri-shell-root main button[class*="bg-[#1E6B43]"],
+.sunehri-shell-root main button[class*="bg-[#22C55E]"],
+.sunehri-shell-root main a[class*="bg-[#1F7A4A]"],
+.sunehri-shell-root main a[class*="bg-[#1E6B43]"] {
+  background-color: #1E4229 !important;
+  border: 1px solid #15311E !important;
+  color: #F5F0E6 !important;
+  border-radius: 9999px !important;
 }
 
 @keyframes pulse-hotspot {
@@ -72,4 +378,33 @@
 
 .animate-hotspot {
   animation: pulse-hotspot 2.2s ease-in-out infinite;
+}
+
+/* ── Final Cascade Guarantee: Pure #FFFFFF text & icons on ALL dark-green badges/pills/buttons/cards ── */
+.sunehri-shell-root [class*="bg-[#12301F]"],
+.sunehri-shell-root [class*="bg-[#12301F]"] *:not(.text-\[\#F5C84C\]):not(.text-\[\#CDE3D4\]),
+.sunehri-shell-root [class*="bg-[#163826]"],
+.sunehri-shell-root [class*="bg-[#163826]"] *:not(.text-\[\#F5C84C\]):not(.text-\[\#CDE3D4\]),
+.sunehri-shell-root [class*="bg-[#163D27]"],
+.sunehri-shell-root [class*="bg-[#163D27]"] *:not(.text-\[\#F5C84C\]):not(.text-\[\#CDE3D4\]),
+.sunehri-shell-root [class*="bg-[#1B3B28]"],
+.sunehri-shell-root [class*="bg-[#1B3B28]"] *:not(.text-\[\#F5C84C\]):not(.text-\[\#CDE3D4\]),
+.sunehri-shell-root [class*="bg-[#1E4229]"],
+.sunehri-shell-root [class*="bg-[#1E4229]"] *:not(.text-\[\#F5C84C\]):not(.text-\[\#CDE3D4\]),
+.sunehri-shell-root [class*="bg-[#1E6B43]"],
+.sunehri-shell-root [class*="bg-[#1E6B43]"] *:not(.text-\[\#F5C84C\]):not(.text-\[\#CDE3D4\]),
+.sunehri-shell-root [class*="bg-[#1F7A4A]"],
+.sunehri-shell-root [class*="bg-[#1F7A4A]"] *:not(.text-\[\#F5C84C\]):not(.text-\[\#CDE3D4\]),
+.sunehri-shell-root span[class*="bg-[var(--accent-green)]"],
+.sunehri-shell-root span[class*="bg-[var(--accent-green)]"] * {
+  color: #FFFFFF !important;
+}
+
+.sunehri-shell-root .sunehri-date-pill {
+  background-color: #12301F !important;
+  border-color: #D99A00 !important;
+}
+
+.sunehri-shell-root .sunehri-date-pill .sunehri-date-mode {
+  color: #FCD34D !important;
 }

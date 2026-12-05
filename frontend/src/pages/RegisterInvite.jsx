@@ -65,7 +65,7 @@ export default function RegisterInvite({ onNavigate }) {
         className="relative z-10 w-full max-w-[440px] border px-6 pt-6 pb-6 sm:px-[34px]"
       >
         <div className="flex flex-col items-center text-center mb-4">
-          <SunehriLogo size={46} showWordmark={false} darkText />
+          <SunehriLogo size={40} />
           <h1 className="mt-1.5 text-xl font-extrabold" style={{ color: 'var(--login-title-color)' }}>
             {t('register.title')}
           </h1>
