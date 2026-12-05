@@ -50,6 +50,17 @@ export default function BurnMonitoring() {
         as_of: selectedDate,
       }),
   })
+  const mapEventsQ = useQuery({
+    queryKey: ['burn-events-map', confidence, reviewFilter, selectedDate],
+    queryFn: () =>
+      api.burnEvents({
+        confidence: confidence || undefined,
+        review_status: reviewFilter || undefined,
+        limit: 200,
+        offset: 0,
+        as_of: selectedDate,
+      }),
+  })
 
   const reviewMut = useMutation({
     mutationFn: ({ id, status, review_notes }) => api.reviewBurnEvent(id, status, review_notes),
@@ -59,6 +70,7 @@ export default function BurnMonitoring() {
       setToast(t('burn.reviewSaved'))
       setTimeout(() => setToast(''), 2500)
       qc.invalidateQueries({ queryKey: ['burn-events'] })
+      qc.invalidateQueries({ queryKey: ['burn-events-map'] })
       qc.invalidateQueries({ queryKey: ['burn-summary'] })
     },
     onError: (e) => setActionErr(e),
@@ -68,41 +80,28 @@ export default function BurnMonitoring() {
     (geoQ.data?.features || []).map((f) => [f.properties.village_id, f.properties.village_name])
   )
 
-  const rawEvents = eventsQ.data || []
-  const events = district
-    ? rawEvents.filter((ev) =>
-        district === 'Sangrur'
-          ? String(ev.village_id).startsWith('PB-SNG')
-          : String(ev.village_id).startsWith('PB-TTN')
-      )
-    : rawEvents
+  const filterByDistrict = (list) =>
+    district
+      ? list.filter((ev) =>
+          district === 'Sangrur'
+            ? String(ev.village_id).startsWith('PB-SNG')
+            : String(ev.village_id).startsWith('PB-TTN')
+        )
+      : list
 
-  const activeEvent = events.find((e) => e.event_id === selectedEventId) || null
+  const rawEvents = eventsQ.data || []
+  const events = filterByDistrict(rawEvents)
+  const mapEvents = filterByDistrict(mapEventsQ.data || rawEvents)
+
+  const activeEvent =
+    mapEvents.find((e) => e.event_id === selectedEventId) ||
+    events.find((e) => e.event_id === selectedEventId) ||
+    null
   const sum = summaryQ.data
 
   const isAnomaly = (ev) =>
     (ev.confidence !== 'LOW' && (Number(ev.evidence?.fire_points || 0) === 0 || Number(ev.evidence?.burn_area_ha || 0) > 200)) ||
     String(ev.detected_on || '').startsWith('2026')
-
-  const points = events
-    .filter((ev) => Array.isArray(ev.location?.coordinates))
-    .map((ev) => {
-      const isSelected = activeEvent?.event_id === ev.event_id
-      const firePts = Number(ev.evidence?.fire_points || 1)
-      return {
-        lon: ev.location.coordinates[0],
-        lat: ev.location.coordinates[1],
-        color: isSelected
-          ? '#38BDF8'
-          : ev.confidence === 'HIGH'
-            ? '#EF4444'
-            : ev.confidence === 'MEDIUM'
-              ? '#FF8A1F'
-              : '#F5B301',
-        radius: Math.min(14, Math.max(5, 4 + firePts * 1.4)),
-        label: villageNames[ev.village_id] || ev.village_id,
-      }
-    })
 
   return (
     <SunehriShell
@@ -182,13 +181,28 @@ export default function BurnMonitoring() {
         {/* Left 8 Cols: Map + Observation Feed */}
         <div className="lg:col-span-8 space-y-3.5">
           <Card title={t('burn.mapTitle')}>
-            <SatelliteMap geojson={geoQ.data} points={points} heightClass="h-[320px]" />
-            <div className="flex flex-wrap items-center gap-4 text-[11px] text-[var(--text-secondary)]">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent-red)]" /> {t('burn.legendHotspot')}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent-orange)]" /> {t('burn.legendScar')}
+            <SatelliteMap
+              mode="burn"
+              geojson={geoQ.data}
+              burnEvents={mapEvents}
+              selectedBurnEventId={selectedEventId}
+              onSelectBurnEvent={(eventId) => setSelectedEventId(eventId)}
+              heightClass="h-[320px]"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-[var(--text-secondary)]">
+              <div className="flex flex-wrap items-center gap-4">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#DC2626] ring-2 ring-[#DC2626]/35" /> Confirmed Burn (High FIRMS + dNBR)
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#D97706]" /> Suspected / Under Review
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#94A3B8]" /> No Burn / Clear
+                </span>
+              </div>
+              <span className="tabular-nums text-[var(--text-muted)]">
+                {formatNumber(mapEvents.length)} alerts as of {selectedDate}
               </span>
             </div>
           </Card>

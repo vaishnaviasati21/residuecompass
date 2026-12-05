@@ -53,6 +53,147 @@ export function dotColorForStatus(normStatus) {
   return '#38BDF8'
 }
 
+export function classifyBurnEvent(ev) {
+  if (!ev) return 'CLEAR'
+  if (ev.review_status === 'false_positive') return 'CLEAR'
+  const firePts = Number(ev.evidence?.fire_points || 0)
+  const scar = Boolean(ev.evidence?.burn_scar_detected)
+  if (ev.confidence === 'HIGH' || ev.review_status === 'flagged' || (scar && firePts >= 2)) {
+    return 'CONFIRMED_BURN'
+  }
+  return 'SUSPECTED_BURN'
+}
+
+export function burnColorForSeverity(severity) {
+  if (severity === 'CONFIRMED_BURN') return '#DC2626'
+  if (severity === 'SUSPECTED_BURN') return '#D97706'
+  return '#94A3B8'
+}
+
+function inferDistrict(villageId, propsDistrict) {
+  if (propsDistrict) return propsDistrict
+  const id = String(villageId || '')
+  if (id.startsWith('PB-SNG')) return 'Sangrur'
+  if (id.startsWith('PB-TTN')) return 'Tarn Taran'
+  return 'Punjab'
+}
+
+export function buildBurnSources(geojson, burnEvents = [], overlayMode = 'burn_all', selectedBurnEventId = null) {
+  const features = geojson?.features || []
+  const villageLookup = {}
+  for (const f of features) {
+    const p = f.properties || {}
+    if (p.village_id) {
+      villageLookup[p.village_id] = {
+        ...p,
+        _centroid: extractCentroid(f.geometry, p),
+      }
+    }
+  }
+
+  const severityByVillage = {}
+  const allBurnFeatures = []
+
+  for (const ev of burnEvents || []) {
+    const severity = classifyBurnEvent(ev)
+    const color = burnColorForSeverity(severity)
+    const vInfo = villageLookup[ev.village_id] || {}
+    const coords = Array.isArray(ev.location?.coordinates) && ev.location.coordinates.length >= 2
+      ? [Number(ev.location.coordinates[0]), Number(ev.location.coordinates[1])]
+      : vInfo._centroid
+
+    // Track highest severity per village (CONFIRMED_BURN > SUSPECTED_BURN > CLEAR)
+    const prev = severityByVillage[ev.village_id]
+    if (!prev || severity === 'CONFIRMED_BURN' || (severity === 'SUSPECTED_BURN' && prev === 'CLEAR')) {
+      severityByVillage[ev.village_id] = severity
+    }
+
+    if (!coords) continue
+
+    const isSelected = selectedBurnEventId != null && ev.event_id === selectedBurnEventId
+    const firePts = Number(ev.evidence?.fire_points || 0)
+    allBurnFeatures.push({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: coords },
+      properties: {
+        _isBurnMarker: true,
+        _severity: severity,
+        _isSelected: isSelected ? 1 : 0,
+        __dotColor: color,
+        _radius: isSelected ? 11 : severity === 'CONFIRMED_BURN' ? Math.min(12, Math.max(7, 6 + firePts * 0.8)) : 7,
+        event_id: ev.event_id,
+        village_id: ev.village_id,
+        village_name: vInfo.village_name || ev.village_id,
+        district: inferDistrict(ev.village_id, vInfo.district),
+        detected_on: ev.detected_on || '',
+        confidence: ev.confidence || 'MEDIUM',
+        review_status: ev.review_status || 'pending',
+        fire_points: firePts,
+        burn_scar_detected: Boolean(ev.evidence?.burn_scar_detected),
+        burn_area_ha: Number(ev.evidence?.burn_area_ha || 0),
+        source: ev.source || 'NASA FIRMS + Sentinel-2 L2A',
+        frp: ev.evidence?.frp ?? null,
+        dnbr: ev.evidence?.dnbr ?? null,
+      },
+    })
+  }
+
+  let visibleBurnFeatures = allBurnFeatures
+  if (overlayMode === 'none') {
+    visibleBurnFeatures = []
+  } else if (overlayMode === 'burn_confirmed') {
+    visibleBurnFeatures = allBurnFeatures.filter((f) => f.properties._severity === 'CONFIRMED_BURN')
+  } else if (overlayMode === 'burn_suspected') {
+    visibleBurnFeatures = allBurnFeatures.filter((f) => f.properties._severity === 'SUSPECTED_BURN')
+  } else if (overlayMode === 'burn_all') {
+    visibleBurnFeatures = allBurnFeatures.filter((f) => f.properties._severity !== 'CLEAR')
+  }
+
+  const polygonFeatures = []
+  const villageDotFeatures = []
+
+  for (const f of features) {
+    const rawProps = f.properties || {}
+    const vSeverity = severityByVillage[rawProps.village_id] || 'CLEAR'
+    const vColor = burnColorForSeverity(vSeverity)
+    const props = {
+      ...rawProps,
+      _isBurnMarker: true,
+      _severity: vSeverity,
+      __dotColor: vColor,
+      _dotOpacity: vSeverity === 'CLEAR' ? 0.45 : 0.9,
+      district: inferDistrict(rawProps.village_id, rawProps.district),
+    }
+    const gType = f.geometry?.type
+    if (gType === 'Polygon' || gType === 'MultiPolygon') {
+      polygonFeatures.push({
+        type: 'Feature',
+        geometry: f.geometry,
+        properties: {
+          ...props,
+          __dotColor: vSeverity === 'CLEAR' ? '#1F3A2D' : vColor,
+        },
+      })
+    }
+    if (overlayMode === 'burn_villages') {
+      const centerPt = extractCentroid(f.geometry, rawProps)
+      if (centerPt) {
+        villageDotFeatures.push({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: centerPt },
+          properties: props,
+        })
+      }
+    }
+  }
+
+  return {
+    polygons: { type: 'FeatureCollection', features: polygonFeatures },
+    dots: { type: 'FeatureCollection', features: villageDotFeatures },
+    burnMarkers: { type: 'FeatureCollection', features: visibleBurnFeatures },
+  }
+}
+
 function centroidOfRing(ring) {
   if (!Array.isArray(ring) || ring.length === 0) return null
   let sx = 0
@@ -140,12 +281,16 @@ export function buildNormalizedSources(geojson, overlayMode = 'all') {
 }
 
 export function SatelliteMap({
+  mode = 'harvest',
   center = [75.35, 30.65],
   zoom = 8.2,
   geojson = null,
   points = [],
   routes = [],
+  burnEvents = [],
+  selectedBurnEventId = null,
   onSelectFeature = null,
+  onSelectBurnEvent = null,
   heightClass = 'h-[360px]',
   legend = [],
 }) {
@@ -158,7 +303,8 @@ export function SatelliteMap({
   const boundsFittedRef = useRef(false)
   const styleReadyRef = useRef(false)
 
-  const [overlayMode, setOverlayMode] = useState('all')
+  const isBurnMode = mode === 'burn'
+  const [overlayMode, setOverlayMode] = useState(isBurnMode ? 'burn_all' : 'all')
   const [overlayMenuOpen, setOverlayMenuOpen] = useState(false)
   const [hoverInfo, setHoverInfo] = useState(null)
   const [pinnedInfo, setPinnedInfo] = useState(null)
@@ -166,11 +312,22 @@ export function SatelliteMap({
   const latestGeojsonRef = useRef(geojson)
   const latestPointsRef = useRef(points)
   const latestRoutesRef = useRef(routes)
+  const latestBurnEventsRef = useRef(burnEvents)
+  const latestSelectedBurnIdRef = useRef(selectedBurnEventId)
+  const latestModeRef = useRef(mode)
   const overlayModeRef = useRef(overlayMode)
+  const onSelectFeatureRef = useRef(onSelectFeature)
+  const onSelectBurnEventRef = useRef(onSelectBurnEvent)
+
   latestGeojsonRef.current = geojson
   latestPointsRef.current = points
   latestRoutesRef.current = routes
+  latestBurnEventsRef.current = burnEvents
+  latestSelectedBurnIdRef.current = selectedBurnEventId
+  latestModeRef.current = mode
   overlayModeRef.current = overlayMode
+  onSelectFeatureRef.current = onSelectFeature
+  onSelectBurnEventRef.current = onSelectBurnEvent
 
   useEffect(() => {
     if (!overlayMenuOpen) return
@@ -186,8 +343,21 @@ export function SatelliteMap({
   const ensureSourcesAndLayers = (map) => {
     if (!map || !styleReadyRef.current) return false
 
-    const mode = overlayModeRef.current
-    const sources = buildNormalizedSources(latestGeojsonRef.current, mode)
+    const activeOverlayMode = overlayModeRef.current
+    const activeMapMode = latestModeRef.current
+    const burnActive = activeMapMode === 'burn'
+
+    const sources = burnActive
+      ? buildBurnSources(
+          latestGeojsonRef.current,
+          latestBurnEventsRef.current,
+          activeOverlayMode,
+          latestSelectedBurnIdRef.current
+        )
+      : {
+          ...buildNormalizedSources(latestGeojsonRef.current, activeOverlayMode),
+          burnMarkers: { type: 'FeatureCollection', features: [] },
+        }
 
     if (!map.getSource('sunehri-polygons')) {
       map.addSource('sunehri-polygons', { type: 'geojson', data: sources.polygons })
@@ -310,20 +480,83 @@ export function SatelliteMap({
       })
     }
 
+    if (!map.getSource('sunehri-burn-markers')) {
+      map.addSource('sunehri-burn-markers', { type: 'geojson', data: sources.burnMarkers })
+    } else {
+      map.getSource('sunehri-burn-markers').setData(sources.burnMarkers)
+    }
+
+    if (!map.getLayer('sunehri-burn-pulse')) {
+      map.addLayer({
+        id: 'sunehri-burn-pulse',
+        type: 'circle',
+        source: 'sunehri-burn-markers',
+        filter: ['any', ['==', ['get', '_severity'], 'CONFIRMED_BURN'], ['==', ['get', '_isSelected'], 1]],
+        paint: {
+          'circle-radius': ['+', ['coalesce', ['get', '_radius'], 8], 7],
+          'circle-color': ['case', ['==', ['get', '_isSelected'], 1], '#38BDF8', '#DC2626'],
+          'circle-opacity': ['case', ['==', ['get', '_isSelected'], 1], 0.28, 0.2],
+          'circle-stroke-width': ['case', ['==', ['get', '_isSelected'], 1], 2, 1.5],
+          'circle-stroke-color': ['case', ['==', ['get', '_isSelected'], 1], '#38BDF8', '#DC2626'],
+          'circle-stroke-opacity': 0.8,
+        },
+      })
+    }
+
+    if (!map.getLayer('sunehri-burn-markers-circle')) {
+      map.addLayer({
+        id: 'sunehri-burn-markers-circle',
+        type: 'circle',
+        source: 'sunehri-burn-markers',
+        paint: {
+          'circle-radius': ['coalesce', ['get', '_radius'], 8],
+          'circle-color': ['get', '__dotColor'],
+          'circle-opacity': 0.96,
+          'circle-stroke-width': ['case', ['==', ['get', '_isSelected'], 1], 2.5, 1.8],
+          'circle-stroke-color': ['case', ['==', ['get', '_isSelected'], 1], '#FFFFFF', '#0B1411'],
+        },
+      })
+    }
+
     // Apply overlayMode visibility & styling
-    const hideAll = mode === 'none'
-    const isTop5 = mode === 'top5'
+    const hideAll = activeOverlayMode === 'none'
+    const isTop5 = !burnActive && activeOverlayMode === 'top5'
 
     map.setLayoutProperty('sunehri-polygons-fill', 'visibility', hideAll || isTop5 ? 'none' : 'visible')
     map.setLayoutProperty('sunehri-polygons-line', 'visibility', hideAll || isTop5 ? 'none' : 'visible')
-    map.setLayoutProperty('sunehri-village-dots-circle', 'visibility', hideAll ? 'none' : 'visible')
+    map.setLayoutProperty(
+      'sunehri-village-dots-circle',
+      'visibility',
+      hideAll || (burnActive && activeOverlayMode !== 'burn_villages') ? 'none' : 'visible'
+    )
     map.setLayoutProperty('sunehri-village-dots-labels', 'visibility', isTop5 ? 'visible' : 'none')
+    map.setLayoutProperty('sunehri-burn-pulse', 'visibility', burnActive && !hideAll ? 'visible' : 'none')
+    map.setLayoutProperty('sunehri-burn-markers-circle', 'visibility', burnActive && !hideAll ? 'visible' : 'none')
+    map.setLayoutProperty('sunehri-points-circle', 'visibility', burnActive ? 'none' : 'visible')
 
-    if (isTop5) {
+    if (burnActive) {
+      map.setPaintProperty('sunehri-polygons-fill', 'fill-opacity', 0.16)
+      map.setPaintProperty('sunehri-village-dots-circle', 'circle-radius', [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        5,
+        4.5,
+        10,
+        6.5,
+        14,
+        9,
+      ])
+      map.setPaintProperty('sunehri-village-dots-circle', 'circle-opacity', ['coalesce', ['get', '_dotOpacity'], 0.55])
+      map.setPaintProperty('sunehri-village-dots-circle', 'circle-stroke-width', 1)
+      map.setPaintProperty('sunehri-village-dots-circle', 'circle-stroke-color', '#0F172A')
+    } else if (isTop5) {
       map.setPaintProperty('sunehri-village-dots-circle', 'circle-radius', 11)
+      map.setPaintProperty('sunehri-village-dots-circle', 'circle-opacity', 1)
       map.setPaintProperty('sunehri-village-dots-circle', 'circle-stroke-width', 2.5)
       map.setPaintProperty('sunehri-village-dots-circle', 'circle-stroke-color', '#FACC15')
     } else {
+      map.setPaintProperty('sunehri-polygons-fill', 'fill-opacity', 0.35)
       map.setPaintProperty('sunehri-village-dots-circle', 'circle-radius', [
         'interpolate',
         ['linear'],
@@ -335,6 +568,7 @@ export function SatelliteMap({
         14,
         13,
       ])
+      map.setPaintProperty('sunehri-village-dots-circle', 'circle-opacity', 1)
       map.setPaintProperty('sunehri-village-dots-circle', 'circle-stroke-width', 1.5)
       map.setPaintProperty('sunehri-village-dots-circle', 'circle-stroke-color', '#0F172A')
     }
@@ -343,10 +577,12 @@ export function SatelliteMap({
     map.moveLayer('sunehri-village-dots-circle')
     map.moveLayer('sunehri-village-dots-labels')
     map.moveLayer('sunehri-points-circle')
+    map.moveLayer('sunehri-burn-pulse')
+    map.moveLayer('sunehri-burn-markers-circle')
 
     if (!listenersBoundRef.current) {
       listenersBoundRef.current = true
-      for (const layerId of ['sunehri-village-dots-circle', 'sunehri-polygons-fill']) {
+      for (const layerId of ['sunehri-burn-markers-circle', 'sunehri-village-dots-circle', 'sunehri-polygons-fill']) {
         map.on('mousemove', layerId, (e) => {
           const f = e.features?.[0]
           if (f?.properties) {
@@ -362,7 +598,12 @@ export function SatelliteMap({
           const f = e.features?.[0]
           if (f?.properties) {
             setPinnedInfo(f.properties)
-            if (onSelectFeature) onSelectFeature(f.properties)
+            if (f.properties.event_id && onSelectBurnEventRef.current) {
+              onSelectBurnEventRef.current(f.properties.event_id, f.properties)
+            }
+            if (onSelectFeatureRef.current) {
+              onSelectFeatureRef.current(f.properties)
+            }
           }
         })
       }
@@ -417,14 +658,16 @@ export function SatelliteMap({
     if (!map || !styleReadyRef.current) return
     ensureSourcesAndLayers(map)
 
-    const { dots } = buildNormalizedSources(geojson, overlayMode)
-    if (overlayMode === 'all' && dots.features.length === 1) {
-      const coords = dots.features[0].geometry.coordinates
-      if (Array.isArray(coords) && coords.length >= 2) {
-        map.flyTo({ center: coords, zoom: 12 })
+    if (!isBurnMode) {
+      const { dots } = buildNormalizedSources(geojson, overlayMode)
+      if (overlayMode === 'all' && dots.features.length === 1) {
+        const coords = dots.features[0].geometry.coordinates
+        if (Array.isArray(coords) && coords.length >= 2) {
+          map.flyTo({ center: coords, zoom: 12 })
+        }
       }
     }
-  }, [geojson, overlayMode])
+  }, [geojson, overlayMode, burnEvents, selectedBurnEventId, mode])
 
   useEffect(() => {
     const map = mapRef.current
@@ -465,14 +708,35 @@ export function SatelliteMap({
 
   const activePopup = pinnedInfo || hoverInfo
   const activeStatus = activePopup ? normalizeStatus(activePopup.harvest_status) : null
-  const badgeColor = dotColorForStatus(activeStatus)
+  const badgeColor = activePopup?._isBurnMarker
+    ? burnColorForSeverity(activePopup._severity)
+    : dotColorForStatus(activeStatus)
 
-  const overlayOptions = [
-    { id: 'all', label: t('map.overlayAll') },
-    { id: 'top5', label: t('map.overlayTop5') },
-    { id: 'none', label: t('map.overlayHide') },
-  ]
+  const overlayOptions = isBurnMode
+    ? [
+        { id: 'burn_all', label: 'All Burn Alerts' },
+        { id: 'burn_confirmed', label: 'Confirmed Burns Only' },
+        { id: 'burn_suspected', label: 'Suspected / Review' },
+        { id: 'burn_villages', label: 'All Villages (Burn Status)' },
+        { id: 'none', label: 'Hide Overlay' },
+      ]
+    : [
+        { id: 'all', label: t('map.overlayAll') },
+        { id: 'top5', label: t('map.overlayTop5') },
+        { id: 'none', label: t('map.overlayHide') },
+      ]
   const activeOptionLabel = overlayOptions.find((o) => o.id === overlayMode)?.label || t('map.overlayLabel')
+
+  const effectiveLegend =
+    legend.length > 0
+      ? legend
+      : isBurnMode
+        ? [
+            { color: '#DC2626', label: 'Confirmed Burn' },
+            { color: '#D97706', label: 'Suspected / Review' },
+            ...(overlayMode === 'burn_villages' ? [{ color: '#94A3B8', label: 'No Burn / Clear' }] : []),
+          ]
+        : []
 
   return (
     <div className={`sunehri-map-box relative w-full ${heightClass} rounded-xl overflow-hidden border border-[#1F3A2D] bg-[#0B1411]`}>
@@ -543,9 +807,9 @@ export function SatelliteMap({
           )}
         </div>
 
-        {legend.length > 0 && (
+        {effectiveLegend.length > 0 && (
           <div className="flex flex-wrap items-center gap-3 rounded-lg bg-[#0B1411]/88 backdrop-blur-md border border-[#1F3A2D] px-3 py-1.5 text-[11px]">
-            {legend.map((item) => (
+            {effectiveLegend.map((item) => (
               <span key={item.label} className="inline-flex items-center gap-1.5 text-[#DCECE2]">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
                 <span>{item.label}</span>
@@ -586,15 +850,15 @@ export function SatelliteMap({
         </button>
       </div>
 
-      {/* Interactive Village Hover / Click Popup */}
+      {/* Interactive Village / Burn Alert Hover / Click Popup */}
       {activePopup && (
         <div
-          className="absolute top-3 right-3 z-20 w-64 rounded-xl border border-[#D99A00] px-3.5 py-2.5 text-xs shadow-2xl"
+          className="absolute top-3 right-3 z-20 w-68 rounded-xl border border-[#D99A00] px-3.5 py-2.5 text-xs shadow-2xl"
           style={{ backgroundColor: 'rgba(11, 20, 17, 0.95)', color: '#E6F2EA' }}
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <div className="font-bold text-white truncate">{activePopup.village_name}</div>
+              <div className="font-bold text-white truncate">{activePopup.village_name || activePopup.village_id}</div>
               <div className="text-[11px] text-[#A9C2B3]">
                 {activePopup.district} · {activePopup.village_id}
               </div>
@@ -611,45 +875,101 @@ export function SatelliteMap({
             )}
           </div>
 
-          <div className="mt-2 flex items-center gap-2">
-            <span
-              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
-              style={{ backgroundColor: badgeColor, color: '#0B1411' }}
-            >
-              {enumLabel('status', activeStatus)}
-            </span>
-            {activePopup.days_to_harvest != null && (
-              <span className="text-[11px] font-semibold tabular-nums text-[#FCD34D]">
-                {activePopup.days_to_harvest >= 0
-                  ? `${activePopup.days_to_harvest}d to harvest`
-                  : `${Math.abs(activePopup.days_to_harvest)}d post-harvest`}
-              </span>
-            )}
-          </div>
+          {isBurnMode || activePopup._isBurnMarker ? (
+            <>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <span
+                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
+                  style={{ backgroundColor: badgeColor }}
+                >
+                  {activePopup._severity === 'CONFIRMED_BURN'
+                    ? 'Confirmed Burn'
+                    : activePopup._severity === 'SUSPECTED_BURN'
+                      ? 'Suspected / Review'
+                      : 'No Burn Detected'}
+                </span>
+                {activePopup.review_status && (
+                  <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-[#E6F2EA]">
+                    {enumLabel('reviewStatus', activePopup.review_status)}
+                  </span>
+                )}
+              </div>
 
-          <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] tabular-nums border-t border-white/10 pt-1.5">
-            <div>
-              <span className="text-[#8FA699]">Expected: </span>
-              <span className="text-white font-semibold">{activePopup.expected_harvest_date || '—'}</span>
-            </div>
-            <div>
-              <span className="text-[#8FA699]">Residue: </span>
-              <span className="text-[#86EFAC] font-semibold">
-                {activePopup.expected_straw_tonnes != null
-                  ? `${Number(activePopup.expected_straw_tonnes).toFixed(1)} t`
-                  : '—'}
-              </span>
-            </div>
-            <div className="col-span-2">
-              <span className="text-[#8FA699]">5d NDVI: </span>
-              <span className="text-white font-semibold">
-                {activePopup.ndvi_mean != null ? Number(activePopup.ndvi_mean).toFixed(3) : '—'}
-              </span>
-              {activePopup.ndvi_obs_date && (
-                <span className="text-[#8FA699]"> ({activePopup.ndvi_obs_date})</span>
-              )}
-            </div>
-          </div>
+              <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] tabular-nums border-t border-white/10 pt-1.5">
+                <div>
+                  <span className="text-[#8FA699]">Detected: </span>
+                  <span className="text-white font-semibold">{activePopup.detected_on || '—'}</span>
+                </div>
+                <div>
+                  <span className="text-[#8FA699]">Confidence: </span>
+                  <span className="text-white font-semibold">
+                    {activePopup.confidence ? enumLabel('confidence', activePopup.confidence) : '—'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[#8FA699]">FIRMS / dNBR: </span>
+                  <span className="text-[#FCD34D] font-semibold">
+                    {activePopup.frp != null
+                      ? `${activePopup.frp} MW`
+                      : `${activePopup.fire_points ?? 0} pts`}
+                    {activePopup.dnbr != null
+                      ? ` · dNBR ${activePopup.dnbr}`
+                      : activePopup.burn_scar_detected
+                        ? ' · Scar'
+                        : ''}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[#8FA699]">Burn Area: </span>
+                  <span className="text-[#FCA5A5] font-semibold">
+                    {activePopup.burn_area_ha != null ? `${Number(activePopup.burn_area_ha).toFixed(1)} ha` : '—'}
+                  </span>
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="mt-2 flex items-center gap-2">
+                <span
+                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
+                  style={{ backgroundColor: badgeColor, color: '#0B1411' }}
+                >
+                  {enumLabel('status', activeStatus)}
+                </span>
+                {activePopup.days_to_harvest != null && (
+                  <span className="text-[11px] font-semibold tabular-nums text-[#FCD34D]">
+                    {activePopup.days_to_harvest >= 0
+                      ? `${activePopup.days_to_harvest}d to harvest`
+                      : `${Math.abs(activePopup.days_to_harvest)}d post-harvest`}
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] tabular-nums border-t border-white/10 pt-1.5">
+                <div>
+                  <span className="text-[#8FA699]">Expected: </span>
+                  <span className="text-white font-semibold">{activePopup.expected_harvest_date || '—'}</span>
+                </div>
+                <div>
+                  <span className="text-[#8FA699]">Residue: </span>
+                  <span className="text-[#86EFAC] font-semibold">
+                    {activePopup.expected_straw_tonnes != null
+                      ? `${Number(activePopup.expected_straw_tonnes).toFixed(1)} t`
+                      : '—'}
+                  </span>
+                </div>
+                <div className="col-span-2">
+                  <span className="text-[#8FA699]">5d NDVI: </span>
+                  <span className="text-white font-semibold">
+                    {activePopup.ndvi_mean != null ? Number(activePopup.ndvi_mean).toFixed(3) : '—'}
+                  </span>
+                  {activePopup.ndvi_obs_date && (
+                    <span className="text-[#8FA699]"> ({activePopup.ndvi_obs_date})</span>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>
